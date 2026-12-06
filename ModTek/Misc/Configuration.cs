@@ -70,9 +70,14 @@ internal class Configuration
     internal bool HarmonyDisableCalleeInlining = true;
 
     [JsonProperty]
-    internal const string HarmonyPatchReport_Description = "With HarmonyDisableCalleeInlining on, writes HarmonyPatchEvents.tsv, HarmonyPatchedMethods.tsv and HarmonyPatchedCallers.tsv to .modtek once mods have loaded: every Harmony build, every patched method with its owners and patches, and every patched method that calls another patched method (lost_without_option=yes marks patches that only run because of HarmonyDisableCalleeInlining).";
+    internal const string HarmonyPatchReport_Description = "Writes HarmonyPatchEvents.tsv, HarmonyPatchedMethods.tsv, HarmonyPatchedCallers.tsv and HarmonyPatchVerification.tsv to .modtek once mods have loaded: every Harmony build, every patched method with its owners and patches, every patched method that calls another patched method, and every patch method the mods declare or apply, with whether it was applied, failed or not applied, and whether a patched caller compiled before it may skip it (at_risk).";
     [JsonProperty]
     internal bool HarmonyPatchReport;
+
+    [JsonProperty]
+    internal const string HarmonyPatchHitCounts_Description = "Diagnostics only, costs a call on every call of a patched method. Counts how often each patched method's Harmony replacement runs and adds the counts to HarmonyPatchVerification.tsv, rewritten every minute and at quit. A patch on a method with 0 hits never ran: compare the same scenario with HarmonyDisableCalleeInlining off and on. Needs HarmonyPatchReport.";
+    [JsonProperty]
+    internal bool HarmonyPatchHitCounts;
 
     [JsonProperty]
     internal const string BlockedMods_Description = "Mods that should not be allowed to load. Useful in cases where those mods would (newly) interfere with ModTek.";

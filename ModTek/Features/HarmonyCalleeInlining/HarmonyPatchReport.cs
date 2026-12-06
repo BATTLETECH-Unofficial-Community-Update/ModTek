@@ -12,9 +12,11 @@ namespace ModTek.Features.HarmonyCalleeInlining;
 // listed and their behaviour verified. Fed by PatchFunctions_UpdateWrapper_Patch.Prefix; written at FinishedLoadingMods.
 //   HarmonyPatchEvents.tsv     every UpdateWrapper call: seq, method, patch counts at that build, owners
 //   HarmonyPatchedMethods.tsv  every patched method: first build seq, builds, owners, each patch (kind, owner, method)
-//   HarmonyPatchedCallers.tsv  every patched method whose original IL calls another patched method, with both first-build seqs.
-//                              lost_without_option=yes when the caller was built before the callee's first patch: on CoreCLR the
-//                              callee's patches did not run from that caller unless the callee was already marked not inlinable.
+//   HarmonyPatchedCallers.tsv  every patched method whose original IL calls another patched method. lost_without_option=yes
+//                              when the caller's last build came before the callee's first patch: on CoreCLR that replacement
+//                              may have inlined the callee's original. at_risk=yes when, in addition, the callee was not marked
+//                              not inlinable by then (HarmonyDisableCalleeInlining off, or marked later).
+//   HarmonyPatchVerification.tsv  see HarmonyPatchVerification.
 // Limits: patches applied after FinishedLoading are not included; a call through a virtual method is matched only when the
 // patched method is the one named in the IL; methods patched before the hook was installed have first_seq 0.
 internal static class HarmonyPatchReport
@@ -29,7 +31,10 @@ internal static class HarmonyPatchReport
 
     private static readonly List<Event> Events = new();
     private static readonly Dictionary<MethodBase, int> FirstSeq = new();
+    private static readonly Dictionary<MethodBase, int> LastSeq = new();
+    private static readonly Dictionary<MethodBase, int> MarkSeq = new();
     private static readonly Dictionary<MethodBase, int> Builds = new();
+    private static bool _logged;
     private static readonly Dictionary<MethodBase, List<MethodBase>> Calls = new();
 
     internal static void RecordBuild(MethodBase original, PatchInfo patchInfo)
@@ -48,7 +53,17 @@ internal static class HarmonyPatchReport
         {
             FirstSeq[original] = seq;
         }
+        LastSeq[original] = seq;
         Builds[original] = Builds.TryGetValue(original, out var n) ? n + 1 : 1;
+    }
+
+    // The callee was marked not inlinable during the build with the current seq, before that build's replacement compiled.
+    internal static void RecordMark(MethodBase callee)
+    {
+        if (ModTek.Config.HarmonyPatchReport && !MarkSeq.ContainsKey(callee))
+        {
+            MarkSeq[callee] = Events.Count;
+        }
     }
 
     internal static void RecordCalls(MethodBase original, List<MethodBase> callees)
@@ -73,6 +88,7 @@ internal static class HarmonyPatchReport
                 if (!FirstSeq.ContainsKey(m))
                 {
                     FirstSeq[m] = 0; // patched before the hook was installed
+                    LastSeq[m] = 0;
                 }
                 if (!Calls.ContainsKey(m))
                 {
@@ -98,8 +114,12 @@ internal static class HarmonyPatchReport
             }
             File.WriteAllText(Path.Combine(dir, "HarmonyPatchedMethods.tsv"), methods.ToString());
 
-            var pairs = new StringBuilder("caller\tcallee\tcaller_first_seq\tcallee_first_seq\tlost_without_option\tcaller_owners\tcallee_builds\tcallee_patches\n");
-            int pairCount = 0, lostCount = 0;
+            // A caller's live replacement is its last build. If the callee's first patch came after it, that replacement may have
+            // inlined the callee's original (lost_without_option), unless the callee was marked not inlinable no later than that
+            // build (at_risk=no). A caller patched before the hook has no build seq: unknown.
+            var pairs = new StringBuilder("caller\tcallee\tcaller_first_seq\tcaller_last_seq\tcallee_first_seq\tcallee_mark_seq\tlost_without_option\tat_risk\tcaller_owners\tcallee_builds\tcallee_patches\n");
+            var risk = new Dictionary<MethodBase, (string risk, string via)>();
+            int pairCount = 0, lostCount = 0, riskCount = 0;
             foreach (var caller in patched.OrderBy(m => FirstSeq[m]))
             {
                 foreach (var callee in Calls[caller].Distinct())
@@ -109,18 +129,52 @@ internal static class HarmonyPatchReport
                         continue;
                     }
                     pairCount++;
-                    var lost = FirstSeq[caller] < FirstSeq[callee] ? "yes" : "no";
+                    var markSeq = MarkSeq.TryGetValue(callee, out var ms) ? ms : -1;
+                    string lost, atRisk;
+                    if (LastSeq[caller] == 0)
+                    {
+                        lost = atRisk = "unknown";
+                    }
+                    else
+                    {
+                        lost = LastSeq[caller] < FirstSeq[callee] ? "yes" : "no";
+                        atRisk = lost == "yes" && (markSeq < 0 || markSeq > LastSeq[caller]) ? "yes" : "no";
+                    }
                     if (lost == "yes")
                     {
                         lostCount++;
                     }
+                    if (atRisk == "yes")
+                    {
+                        riskCount++;
+                    }
+                    var rank = new Dictionary<string, int> { ["yes"] = 2, ["unknown"] = 1, ["no"] = 0 };
+                    if (!risk.TryGetValue(callee, out var prev) || rank[atRisk] > rank[prev.risk])
+                    {
+                        risk[callee] = (atRisk, atRisk == "no" ? "" : Describe(caller));
+                    }
                     var callerInfo = Harmony.GetPatchInfo(caller);
                     var calleeInfo = Harmony.GetPatchInfo(callee);
-                    pairs.Append($"{Describe(caller)}\t{Describe(callee)}\t{FirstSeq[caller]}\t{FirstSeq[callee]}\t{lost}\t{string.Join(",", (IEnumerable<string>)callerInfo?.Owners ?? Array.Empty<string>())}\t{(Builds.TryGetValue(callee, out var cb) ? cb : 0)}\t{DescribePatches(calleeInfo)}\n");
+                    pairs.Append($"{Describe(caller)}\t{Describe(callee)}\t{FirstSeq[caller]}\t{LastSeq[caller]}\t{FirstSeq[callee]}\t{(markSeq < 0 ? "" : markSeq.ToString())}\t{lost}\t{atRisk}\t{string.Join(",", (IEnumerable<string>)callerInfo?.Owners ?? Array.Empty<string>())}\t{(Builds.TryGetValue(callee, out var cb) ? cb : 0)}\t{DescribePatches(calleeInfo)}\n");
                 }
             }
             File.WriteAllText(Path.Combine(dir, "HarmonyPatchedCallers.tsv"), pairs.ToString());
-            Log.Main.Info?.Log($"HarmonyPatchReport: builds={Events.Count} patched methods={patched.Count} patched caller->patched callee pairs={pairCount} lost_without_option={lostCount}; written to {dir}");
+            foreach (var m in patched.Where(m => !risk.ContainsKey(m)))
+            {
+                risk[m] = ("no", "");
+            }
+
+            var verification = HarmonyPatchVerification.Write(dir, patched, risk, m => FirstSeq.TryGetValue(m, out var f) ? f.ToString() : "", m => LastSeq.TryGetValue(m, out var l) ? l.ToString() : "", Describe);
+            var line = $"HarmonyPatchReport: builds={Events.Count} patched methods={patched.Count} patched caller->patched callee pairs={pairCount} lost_without_option={lostCount} at_risk={riskCount}; verification {verification}; written to {dir}";
+            if (!_logged)
+            {
+                _logged = true;
+                Log.Main.Info?.Log(line);
+            }
+            else
+            {
+                Log.Main.Debug?.Log(line);
+            }
         }
         catch (Exception ex)
         {

@@ -15,6 +15,8 @@ namespace ModTek.Features.HarmonyCalleeInlining;
 // Unpatch rebuilds a method), this marks every method the original's IL calls as not inlinable, through MonoMod's own
 // PlatformTriple.TryDisableInlining. Each original is read once and each callee is marked once; nothing is rebuilt.
 // Calls a transpiler adds are not in the original IL and are not marked.
+// The hook also feeds HarmonyPatchReport, so it is installed when either option is on; it marks only with
+// HarmonyDisableCalleeInlining on CoreCLR, so the report can be taken with the option off for comparison.
 [HarmonyPatch]
 internal static class PatchFunctions_UpdateWrapper_Patch
 {
@@ -25,6 +27,10 @@ internal static class PatchFunctions_UpdateWrapper_Patch
     private static bool? _prepared;
     private static int _markFailed;
 
+    // The original whose replacement is being built on this thread, for HarmonyManipulator_Manipulate_Patch.
+    [ThreadStatic]
+    internal static MethodBase Building;
+
     public static bool Prepare()
     {
         return _prepared ??= Setup();
@@ -32,26 +38,39 @@ internal static class PatchFunctions_UpdateWrapper_Patch
 
     private static bool Setup()
     {
-        if (!ModTek.Enabled || !ModTek.Config.HarmonyDisableCalleeInlining)
+        if (!ModTek.Enabled || !(ModTek.Config.HarmonyDisableCalleeInlining || ModTek.Config.HarmonyPatchReport))
         {
             return false;
         }
-        if (Type.GetType("Mono.Runtime") != null)
+        if (TargetMethod() == null)
+        {
+            Log.Main.Warning?.Log("HarmonyDisableCalleeInlining/HarmonyPatchReport: HarmonyLib.PatchFunctions.UpdateWrapper not found, disabled");
+            return false;
+        }
+        if (!ModTek.Config.HarmonyDisableCalleeInlining)
+        {
+            Log.Main.Info?.Log("HarmonyDisableCalleeInlining: off");
+        }
+        else if (Type.GetType("Mono.Runtime") != null)
         {
             Log.Main.Info?.Log("HarmonyDisableCalleeInlining: Mono runtime, not needed");
-            return false;
         }
-        var tripleType = AccessTools.TypeByName("MonoMod.Core.Platforms.PlatformTriple");
-        var current = tripleType?.GetProperty("Current", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-        var method = tripleType?.GetMethod("TryDisableInlining", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(MethodBase) }, null);
-        if (current == null || method == null || TargetMethod() == null)
+        else
         {
-            Log.Main.Warning?.Log("HarmonyDisableCalleeInlining: MonoMod PlatformTriple.TryDisableInlining or HarmonyLib.PatchFunctions.UpdateWrapper not found, disabled");
-            return false;
+            var tripleType = AccessTools.TypeByName("MonoMod.Core.Platforms.PlatformTriple");
+            var current = tripleType?.GetProperty("Current", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+            var method = tripleType?.GetMethod("TryDisableInlining", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(MethodBase) }, null);
+            if (current == null || method == null)
+            {
+                Log.Main.Warning?.Log("HarmonyDisableCalleeInlining: MonoMod PlatformTriple.TryDisableInlining not found, disabled");
+            }
+            else
+            {
+                _tryDisableInlining = (Func<MethodBase, bool>)Delegate.CreateDelegate(typeof(Func<MethodBase, bool>), current, method);
+                Log.Main.Info?.Log("HarmonyDisableCalleeInlining: enabled");
+            }
         }
-        _tryDisableInlining = (Func<MethodBase, bool>)Delegate.CreateDelegate(typeof(Func<MethodBase, bool>), current, method);
-        Log.Main.Info?.Log("HarmonyDisableCalleeInlining: enabled");
-        return true;
+        return _tryDisableInlining != null || ModTek.Config.HarmonyPatchReport;
     }
 
     public static MethodBase TargetMethod()
@@ -66,6 +85,7 @@ internal static class PatchFunctions_UpdateWrapper_Patch
         {
             return;
         }
+        Building = original;
         lock (Sync)
         {
             HarmonyPatchReport.RecordBuild(original, patchInfo);
@@ -96,10 +116,11 @@ internal static class PatchFunctions_UpdateWrapper_Patch
                         continue;
                     }
                     callees.Add(callee);
-                    if (!Marked.Add(callee))
+                    if (_tryDisableInlining == null || !Marked.Add(callee))
                     {
                         continue;
                     }
+                    HarmonyPatchReport.RecordMark(callee);
                     try
                     {
                         if (!_tryDisableInlining(callee))
@@ -121,6 +142,11 @@ internal static class PatchFunctions_UpdateWrapper_Patch
         }
     }
 
+    public static void Finalizer()
+    {
+        Building = null;
+    }
+
     internal static void LogSummary()
     {
         if (_prepared != true)
@@ -129,7 +155,24 @@ internal static class PatchFunctions_UpdateWrapper_Patch
         }
         lock (Sync)
         {
-            Log.Main.Info?.Log($"HarmonyDisableCalleeInlining: patched methods scanned={Scanned.Count} callees marked not inlinable={Marked.Count} failed={_markFailed}");
+            if (_tryDisableInlining != null)
+            {
+                Log.Main.Info?.Log($"HarmonyDisableCalleeInlining: patched methods scanned={Scanned.Count} callees marked not inlinable={Marked.Count} failed={_markFailed}");
+            }
+        }
+        WriteReport();
+        HarmonyPatchHitCounter.StartFlushing();
+    }
+
+    // Under the same lock as Prefix, so a later Harmony build cannot change the report while it is written.
+    internal static void WriteReport()
+    {
+        if (_prepared != true)
+        {
+            return;
+        }
+        lock (Sync)
+        {
             HarmonyPatchReport.Write();
         }
     }
