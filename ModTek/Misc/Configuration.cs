@@ -65,6 +65,16 @@ internal class Configuration
     internal bool ProfilerEnabled;
 
     [JsonProperty]
+    internal const string HarmonyDisableCalleeInlining_Description = "CoreCLR (Unity 7) only, ignored on Mono. Before Harmony builds a patched method, marks every method its IL calls as not inlinable. Without it, a patch on a method is silently lost when a method that calls it was patched first.";
+    [JsonProperty]
+    internal bool HarmonyDisableCalleeInlining = true;
+
+    [JsonProperty]
+    internal const string HarmonyPatchReport_Description = "With HarmonyDisableCalleeInlining on, writes HarmonyPatchEvents.tsv, HarmonyPatchedMethods.tsv and HarmonyPatchedCallers.tsv to .modtek once mods have loaded: every Harmony build, every patched method with its owners and patches, and every patched method that calls another patched method (lost_without_option=yes marks patches that only run because of HarmonyDisableCalleeInlining).";
+    [JsonProperty]
+    internal bool HarmonyPatchReport;
+
+    [JsonProperty]
     internal const string BlockedMods_Description = "Mods that should not be allowed to load. Useful in cases where those mods would (newly) interfere with ModTek.";
     [JsonProperty]
     internal string[] BlockedMods = { "FYLS" };

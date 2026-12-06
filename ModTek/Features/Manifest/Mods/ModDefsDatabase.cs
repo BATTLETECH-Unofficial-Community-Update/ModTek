@@ -346,5 +346,6 @@ internal static class ModDefsDatabase
             }
         }
         LoadOrder.ToFile(ModLoadOrder, FilePaths.LoadOrderPath);
+        HarmonyCalleeInlining.PatchFunctions_UpdateWrapper_Patch.LogSummary();
     }
 }
