@@ -8,14 +8,14 @@ using ModTek.Misc;
 
 namespace ModTek.Features.HarmonyCalleeInlining;
 
-// Writes what went through Harmony up to the end of mod loading, so the patches HarmonyDisableCalleeInlining revives can be
+// Writes what went through Harmony up to the end of mod loading, so the patches HarmonyDisableInlining revives can be
 // listed and their behaviour verified. Fed by PatchFunctions_UpdateWrapper_Patch.Prefix; written at FinishedLoadingMods.
 //   HarmonyPatchEvents.tsv     every UpdateWrapper call: seq, method, patch counts at that build, owners
 //   HarmonyPatchedMethods.tsv  every patched method: first build seq, builds, owners, each patch (kind, owner, method)
 //   HarmonyPatchedCallers.tsv  every patched method whose original IL calls another patched method. lost_without_option=yes
 //                              when the caller's last build came before the callee's first patch: on CoreCLR that replacement
 //                              may have inlined the callee's original. at_risk=yes when, in addition, the callee was not marked
-//                              not inlinable by then (HarmonyDisableCalleeInlining off, or marked later).
+//                              not inlinable by then (HarmonyDisableInlining off, or marked later).
 //   HarmonyPatchVerification.tsv  see HarmonyPatchVerification.
 // Limits: patches applied after FinishedLoading are not included; a call through a virtual method is matched only when the
 // patched method is the one named in the IL; methods patched before the hook was installed have first_seq 0.
