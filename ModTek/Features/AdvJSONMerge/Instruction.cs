@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
@@ -102,22 +103,53 @@ internal class Instruction
         }
     }
 
-    // Newtonsoft 13's JsonPath internals take settings where 10 took a bool errorWhenNoMatch.
-#if MODTEK_UNITY2018
-    private const bool NoErrorWhenNoMatch = false;
-#else
-    private static readonly JsonSelectSettings NoErrorWhenNoMatch = new() { ErrorWhenNoMatch = false };
-#endif
+    // Retail BattleTech ships Newtonsoft.Json 10.0.3 while UCU ships 13.0.2, where two JsonPath internals
+    // used by AutoCreateProperty changed: FieldFilter.Name became a field (was a property) and
+    // PathFilter.ExecuteFilter replaced its bool errorWhenNoMatch parameter with JsonSelectSettings.
+    // Bind both once at runtime so one ModTek.dll works against either version without #if splits.
+    private static readonly Func<FieldFilter, string> GetFieldFilterName = BindFieldFilterName();
+    private static readonly Func<PathFilter, JToken, IEnumerable<JToken>, IEnumerable<JToken>> ExecutePathFilter = BindExecuteFilter();
+
+    private static Func<FieldFilter, string> BindFieldFilterName()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var prop = typeof(FieldFilter).GetProperty("Name", flags);
+        if (prop != null)
+        {
+            return (Func<FieldFilter, string>)Delegate.CreateDelegate(typeof(Func<FieldFilter, string>), prop.GetGetMethod(true));
+        }
+
+        var field = typeof(FieldFilter).GetField("Name", flags)
+            ?? throw new MissingMemberException(typeof(FieldFilter).FullName, "Name");
+        return filter => (string)field.GetValue(filter);
+    }
+
+    private static Func<PathFilter, JToken, IEnumerable<JToken>, IEnumerable<JToken>> BindExecuteFilter()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var v10 = typeof(PathFilter).GetMethod("ExecuteFilter", flags, null, new[] { typeof(JToken), typeof(IEnumerable<JToken>), typeof(bool) }, null);
+        if (v10 != null)
+        {
+            var fn = (Func<PathFilter, JToken, IEnumerable<JToken>, bool, IEnumerable<JToken>>)Delegate.CreateDelegate(
+                typeof(Func<PathFilter, JToken, IEnumerable<JToken>, bool, IEnumerable<JToken>>), v10
+            );
+            return (filter, root, current) => fn(filter, root, current, false);
+        }
+
+        var v13 = typeof(PathFilter).GetMethods(flags).FirstOrDefault(m =>
+            m.Name == "ExecuteFilter" && m.GetParameters().Length == 3
+        ) ?? throw new MissingMethodException(typeof(PathFilter).FullName, "ExecuteFilter");
+        return (filter, root, current) => (IEnumerable<JToken>)v13.Invoke(filter, new object[] { root, current, null });
+    }
 
     private List<JToken> GetOrCreateJTokens(JToken root)
     {
-        var jPath = new JPath(JSONPath);
-
         if (!AutoCreateProperty)
         {
-            return JPath.Evaluate(jPath.Filters, root, root, NoErrorWhenNoMatch).ToList();
+            return root.SelectTokens(JSONPath).ToList();
         }
 
+        var jPath = new JPath(JSONPath);
         var filterCount = jPath.Filters.Count;
         if (filterCount < 1)
         {
@@ -125,13 +157,11 @@ internal class Instruction
         }
 
         var lastIndex = filterCount - 1;
-        FieldFilter fieldFilter;
+        var fieldFilter = jPath.Filters[lastIndex] as FieldFilter;
+        var fieldName = fieldFilter != null ? GetFieldFilterName(fieldFilter) : null;
+        if (fieldName == null)
         {
-            fieldFilter = jPath.Filters[lastIndex] as FieldFilter;
-            if (fieldFilter?.Name == null)
-            {
-                throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression at the end");
-            }
+            throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression at the end");
         }
 
         IEnumerable<JToken> tmpTokens = new[]
@@ -141,7 +171,7 @@ internal class Instruction
         for (var index = 0; index < lastIndex; index++)
         {
             var filter = jPath.Filters[index];
-            tmpTokens = filter.ExecuteFilter(root, tmpTokens, NoErrorWhenNoMatch);
+            tmpTokens = ExecutePathFilter(filter, root, tmpTokens);
         }
 
         var defaultValue = GetDefaultValueForAction();
@@ -149,14 +179,14 @@ internal class Instruction
         var tokens = new List<JToken>();
         foreach (var parentToken in tmpTokens)
         {
-            var found = fieldFilter.ExecuteFilter(root, new[] { parentToken }, NoErrorWhenNoMatch).SingleOrDefault();
+            var found = ExecutePathFilter(fieldFilter, root, new[] { parentToken }).SingleOrDefault();
             if (found == null)
             {
                 if (parentToken is not JObject parentObject)
                 {
                     throw new Exception($"{nameof(AutoCreateProperty)}: The container is not an object and does not accept properties");
                 }
-                var property = new JProperty(fieldFilter.Name)
+                var property = new JProperty(fieldName)
                 {
                     Value = defaultValue
                 };
