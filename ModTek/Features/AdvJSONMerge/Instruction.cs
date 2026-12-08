@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Linq.JsonPath;
 
 namespace ModTek.Features.AdvJSONMerge;
 
@@ -102,110 +102,70 @@ internal class Instruction
         }
     }
 
+    // UCU ships Newtonsoft.Json 13.0.2 (JsonSelectSettings replaced bool errorWhenNoMatch from retail 10.0.3).
+    private static readonly JsonSelectSettings NoErrorWhenNoMatch = new() { ErrorWhenNoMatch = false };
+
     private List<JToken> GetOrCreateJTokens(JToken root)
     {
+        var jPath = new JPath(JSONPath);
+
         if (!AutoCreateProperty)
         {
-            return root.SelectTokens(JSONPath).ToList();
+            return JPath.Evaluate(jPath.Filters, root, root, NoErrorWhenNoMatch).ToList();
         }
 
-        if (!TrySplitTrailingField(JSONPath, out var parentPath, out var fieldName))
+        var filterCount = jPath.Filters.Count;
+        if (filterCount < 1)
         {
-            throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression at the end");
+            throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression");
+        }
+
+        var lastIndex = filterCount - 1;
+        FieldFilter fieldFilter;
+        {
+            fieldFilter = jPath.Filters[lastIndex] as FieldFilter;
+            if (fieldFilter?.Name == null)
+            {
+                throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression at the end");
+            }
+        }
+
+        IEnumerable<JToken> tmpTokens = new[]
+        {
+            root
+        };
+        for (var index = 0; index < lastIndex; index++)
+        {
+            var filter = jPath.Filters[index];
+            tmpTokens = filter.ExecuteFilter(root, tmpTokens, NoErrorWhenNoMatch);
         }
 
         var defaultValue = GetDefaultValueForAction();
-        var tokens = new List<JToken>();
-        foreach (var parentToken in root.SelectTokens(parentPath))
-        {
-            if (parentToken is not JObject parentObject)
-            {
-                throw new Exception($"{nameof(AutoCreateProperty)}: The container is not an object and does not accept properties");
-            }
 
-            if (parentObject.TryGetValue(fieldName, out var existing))
+        var tokens = new List<JToken>();
+        foreach (var parentToken in tmpTokens)
+        {
+            var found = fieldFilter.ExecuteFilter(root, new[] { parentToken }, NoErrorWhenNoMatch).SingleOrDefault();
+            if (found == null)
             {
-                tokens.Add(existing);
+                if (parentToken is not JObject parentObject)
+                {
+                    throw new Exception($"{nameof(AutoCreateProperty)}: The container is not an object and does not accept properties");
+                }
+                var property = new JProperty(fieldFilter.Name)
+                {
+                    Value = defaultValue
+                };
+                parentObject.Add(property);
+                tokens.Add(property.Value);
             }
             else
             {
-                var property = new JProperty(fieldName, defaultValue);
-                parentObject.Add(property);
-                tokens.Add(property.Value);
+                tokens.Add(found);
             }
         }
 
         return tokens;
-    }
-
-    // Splits a trailing simple field selector (`.name`, `['name']`, `["name"]`, or bare `name`)
-    // so AutoCreateProperty only relies on public JToken.SelectTokens across Newtonsoft.Json 10 and 13.
-    private static bool TrySplitTrailingField(string jsonPath, out string parentPath, out string fieldName)
-    {
-        parentPath = null;
-        fieldName = null;
-        var path = jsonPath?.Trim();
-        if (string.IsNullOrEmpty(path))
-        {
-            return false;
-        }
-
-        if (path[path.Length - 1] == ']')
-        {
-            var closeQuote = path.Length - 2;
-            if (closeQuote < 2 || (path[closeQuote] != '\'' && path[closeQuote] != '"'))
-            {
-                return false;
-            }
-
-            var quote = path[closeQuote];
-            var sb = new StringBuilder();
-            var i = closeQuote - 1;
-            while (i >= 0)
-            {
-                if (path[i] == quote)
-                {
-                    if (i > 0 && path[i - 1] == '\\')
-                    {
-                        sb.Insert(0, quote);
-                        i -= 2;
-                        continue;
-                    }
-                    break;
-                }
-                sb.Insert(0, path[i--]);
-            }
-
-            if (i < 1 || path[i - 1] != '[')
-            {
-                return false;
-            }
-            var openBracket = i - 1;
-            if (openBracket >= 2 && path[openBracket - 1] == '.' && path[openBracket - 2] == '.')
-            {
-                return false;
-            }
-
-            parentPath = openBracket == 0 ? "$" : path.Substring(0, openBracket);
-            fieldName = sb.ToString();
-            return fieldName.Length > 0;
-        }
-
-        var lastDot = path.LastIndexOf('.');
-        if (lastDot > 0 && path[lastDot - 1] == '.')
-        {
-            return false;
-        }
-
-        var candidate = lastDot >= 0 ? path.Substring(lastDot + 1) : path;
-        if (candidate.Length == 0 || candidate == "$" || candidate == "*" || candidate.IndexOfAny(new[] { '[', ']', '(', ')', '?', '@', ' ', '\t' }) >= 0)
-        {
-            return false;
-        }
-
-        parentPath = lastDot <= 0 ? "$" : path.Substring(0, lastDot);
-        fieldName = candidate;
-        return true;
     }
 
     private JToken GetDefaultValueForAction()

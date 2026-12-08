@@ -47,10 +47,7 @@ jobs:
           cd -
         }
 
-        build_modtek "$BATTLETECH_DIR" "ModTek.zip" "u2018"
         if [ -d "$U6_BATTLETECH_DIR/BattleTech_Data/Managed" ]; then
-          # u2018 and u6 share the net472 intermediate outputs; clean before switching reference sets.
-          dotnet clean --configuration Release -p:BattleTechGameDir="$BATTLETECH_DIR" -p:ModTekTarget="u2018"
           build_modtek "$U6_BATTLETECH_DIR" "ModTek-Unity6.zip" "u6"
         fi
         if [ -d "$U7_BATTLETECH_DIR/BattleTech_Data/Managed" ]; then
@@ -61,5 +58,5 @@ jobs:
         > **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.
         > Injectors must not be run manually, that is now done by the `ModTekPreloader` automatically during the games startup.
 
-        `ModTek.zip` targets retail (Unity 2018); `ModTek-Unity6.zip` targets Unity 6 (UCU); `ModTek-Unity7.zip` targets Unity 7 (UCU). Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
+        `ModTek-Unity6.zip` targets Unity 6 (UCU); `ModTek-Unity7.zip` targets Unity 7 (UCU). Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
         See [Changes](https://github.com/BattletechModders/ModTek/blob/master/CHANGES.md) and [Readme](https://github.com/BattletechModders/ModTek/blob/master/README.md).
