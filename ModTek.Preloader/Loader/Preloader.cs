@@ -11,7 +11,7 @@ internal static class Preloader
 {
     internal static void Run(IPreloaderPlatform platform)
     {
-        Logger.Main.Log($"Preloader v{GitVersionInformation.InformationalVersion} ({GitVersionInformation.CommitDate})");
+        Logger.Main.Log($"ModTek-BTUCU Preloader {GitVersionInformation.MajorMinorPatch} ({GitVersionInformation.CommitDate}, {GitVersionInformation.ShortSha})");
         PrintPaths();
         SingleInstanceEnforcer.Enforce();
         Cleaner.Clean();

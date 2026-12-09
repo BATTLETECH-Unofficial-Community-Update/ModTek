@@ -19,6 +19,6 @@ internal static class VersionInfo_GetReleaseVersion_Patch
     public static void Postfix(ref string __result)
     {
         var old = __result;
-        __result = old + $"\nw/ ModTek v{GitVersionInformation.FullSemVer}";
+        __result = old + $"\nw/ {ModTek.DisplayVersion}";
     }
 }

@@ -28,6 +28,8 @@ public static partial class ModTek
     internal static bool Enabled => SettingsDef.Enabled;
 
     internal const string MODTEK_DEF_NAME = "ModTek";
+    // what the game shows (main menu, loading panel, log header): short, not the GitVersion tag string, which on a tag build carries the branch name
+    internal static string DisplayVersion => $"ModTek-BTUCU {GitVersionInformation.MajorMinorPatch}";
     internal const string MOD_STATE_JSON_NAME = "modstate.json";
 
     private static Stopwatch stopwatch = new();
@@ -71,7 +73,7 @@ public static partial class ModTek
             try
             {
                 SettingsDef = ModDefEx.CreateFromPath(FilePaths.ModTekModJsonPath);
-                SettingsDef.Version = GitVersionInformation.SemVer;
+                SettingsDef.Version = GitVersionInformation.MajorMinorPatch;
             }
             catch (Exception e)
             {
@@ -87,7 +89,7 @@ public static partial class ModTek
                 Enabled = true,
                 PendingEnable = true,
                 Name = MODTEK_DEF_NAME,
-                Version = GitVersionInformation.SemVer,
+                Version = GitVersionInformation.MajorMinorPatch,
                 Description = "Mod system for HBS's PC game BattleTech.",
                 Author = "Mpstark, CptMoore, Tyler-IN, alexbartlow, janxious, m22spencer, KMiSSioN, ffaristocrat, Morphyum",
                 Website = "https://github.com/BattletechModders/ModTek"
@@ -98,7 +100,7 @@ public static partial class ModTek
         }
 
         // load progress bar
-        if (Enabled && !ProgressPanel.Initialize(FilePaths.ModTekDirectory, $"ModTek v{GitVersionInformation.FullSemVer}"))
+        if (Enabled && !ProgressPanel.Initialize(FilePaths.ModTekDirectory, DisplayVersion))
         {
             throw new Exception("Failed to load progress bar.  Skipping mod loading completely.");
         }
