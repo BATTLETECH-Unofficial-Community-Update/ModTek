@@ -36,6 +36,10 @@ jobs:
           else
             dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
           fi
+          if [ "$target" = "u7" ]; then
+            # CoreCLR regression test: a prefix in a nested type must get a loadable wrapper (v5.0.1-UCU did not). Fails the build before a release.
+            dotnet run --project HarmonyXInterop/NestedWrapperTest --configuration Release -- "$btdir/Mods/ModTek/lib" "$btdir/Mods/ModTek/lib/coreclr10"
+          fi
           cd "$btdir"
           rm -fr "BattleTech_Data/"
           find . -type f -printf "%m:%p\n"

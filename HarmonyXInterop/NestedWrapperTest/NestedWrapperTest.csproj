@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on CoreCLR (Unity 7 flavour): wraps a prefix declared in a nested type with the built HarmonyXInterop.dll.
+       Not part of ModTek.slnx; CI runs it after the u7 build (see ci.yml). Arguments: the lib folder, then lib/coreclr10. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
