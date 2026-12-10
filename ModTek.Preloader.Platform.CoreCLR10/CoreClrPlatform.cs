@@ -37,6 +37,8 @@ internal class CoreClrPlatform : IPreloaderPlatform
     public void RegisterShimPatches(DynamicShimInjector shimInjector)
     {
         _shimInjector = shimInjector;
+        // first thing after the shim cache (and its folder) is set up, before any game assembly loads
+        UnityCoreModuleRewriter.EnsureRewritten();
         CoreClrShimPatches.Register(shimInjector);
         CoreClrInliningPrescanner.Setup();
         AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
