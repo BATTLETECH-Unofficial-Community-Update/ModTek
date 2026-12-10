@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on CoreCLR: drives the bundled MonoMod.Core allocator with the equidistant layout from BTUCU-Internal#70.
+       Not part of ModTek.slnx; CI runs it after the u7 build (see ci.yml). Argument: the folder with the MonoMod.Core.dll under test. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- compile against MonoMod.Core; load the copy under test from the argument folder at run time -->
+    <PackageReference Include="HarmonyX" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

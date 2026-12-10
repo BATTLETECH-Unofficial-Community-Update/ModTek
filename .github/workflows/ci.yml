@@ -40,6 +40,10 @@ jobs:
             # CoreCLR regression test: a prefix in a nested type must get a loadable wrapper (v5.0.1-UCU did not). Fails the build before a release.
             dotnet run --project HarmonyXInterop/NestedWrapperTest --configuration Release -- "$btdir/Mods/ModTek/lib" "$btdir/Mods/ModTek/lib/coreclr10"
           fi
+          # MonoMod.Core allocator patch (BTUCU-Internal#70): the bundled allocator must not spin on an equidistant target.
+          for lib in coreclr10 mono472; do
+            dotnet run --project MonoModCorePatchTest --configuration Release -- "$btdir/Mods/ModTek/lib/$lib"
+          done
           cd "$btdir"
           rm -fr "BattleTech_Data/"
           find . -type f -printf "%m:%p\n"

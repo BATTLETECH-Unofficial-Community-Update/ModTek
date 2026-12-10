@@ -6,6 +6,8 @@
     <RootNamespace>ModTek.Preloader</RootNamespace>
   </PropertyGroup>
 
+  <Import Project="..\MonoModCorePatch.targets" />
+
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
       <LibFiles Include="$(OutDir)*.dll" />
