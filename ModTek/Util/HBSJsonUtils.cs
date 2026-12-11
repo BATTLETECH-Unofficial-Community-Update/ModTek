@@ -27,6 +27,12 @@ internal static class HBSJsonUtils
             // ignored
         }
 
+        // UCU only: a YAML def or merge file (ModTek.Util.UcuYaml).
+        if (UcuYaml.IsYamlText(content))
+        {
+            return JObject.FromObject(UcuYaml.ToDictionary(content));
+        }
+
         var commentsStripped = JSONSerializationUtility.StripHBSCommentsFromJSON(content);
         Log.Main.Info?.LogIf(log, "commentsStripped: " + commentsStripped);
 

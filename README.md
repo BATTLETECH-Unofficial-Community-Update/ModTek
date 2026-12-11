@@ -23,6 +23,17 @@ Since BattleTech 1.7, HBS introduced their own mod-loader, which is based on an 
 - [Dynamic Enums / DataAddendumEntries](doc/DATA_ADDENDUM_ENTRIES.md)
 - [Content Pack Assets](doc/CONTENT_PACK_ASSETS.md)
 
+### YAML defs (UCU only)
+
+**This works only on [BattleTech: Unofficial Community Update (UCU)](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU) 3.x (Unity 7), not on retail BattleTech.**
+UCU's game can read a def written in YAML (`.yaml` or `.yml`) as well as JSON, and this fork of ModTek follows it:
+
+- A mod may ship a def as YAML. Its type is inferred as it is for JSON: a `.yaml`/`.yml` file matches a `.json` entry with the same id.
+- A YAML file beside a def's `.json` is read in its place by the game and by ModTek.
+- JSON merges may target a YAML def, and a merge file (`ShouldMergeJSON`) may itself be YAML; the merged result is cached as JSON.
+
+ModTek finds UCU's YAML reader (`HBS.Util.UcuYaml`) in the game's own assembly. On retail BattleTech it is not there, so ModTek stays JSON-only: a `.yaml` def gets no inferred type and is not merged, and the game itself cannot parse YAML.
+
 ### DLL Modding
 
 - [Writing ModTek DLL mods](doc/MOD_DLL.md)

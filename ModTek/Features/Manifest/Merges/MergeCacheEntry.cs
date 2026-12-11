@@ -41,6 +41,11 @@ internal class MergeCacheEntry : IEquatable<MergeCacheEntry>
     internal MergeCacheEntry(VersionManifestEntry entry)
     {
         var extension = Path.GetExtension(entry.FileName);
+        // UCU only: merges into a YAML def are written as JSON, which the game reads either way (ModTek.Util.UcuYaml).
+        if (UcuYaml.IsYamlPath(extension))
+        {
+            extension = FileUtils.JSON_TYPE;
+        }
         CachedPath = Path.Combine(entry.Type, entry.Id + extension);
         OriginalUpdatedOn = entry.GetUpdatedOnForTracking();
     }
