@@ -13,7 +13,7 @@
 
   <Target Name="BattleHingeDownloadAndInstall" BeforeTargets="CopyFilesToGame" Condition="!Exists('$(BattleHingeIntDir)\win-x64\winhttp.dll') Or !Exists('$(BattleTechGameDir)\winhttp.dll') Or !Exists('$(BattleTechGameDir)\libbattlehinge.so') Or !Exists('$(BattleTechGameDir)\libbattlehinge.dylib')">
     <PropertyGroup>
-      <BattleHingeVersion>0.1.1</BattleHingeVersion>
+      <BattleHingeVersion>0.3.2</BattleHingeVersion>
       <BattleHingeUrl>https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge/releases/download/v$(BattleHingeVersion)/battlehinge_all_$(BattleHingeVersion).zip</BattleHingeUrl>
       <BattleHingeIntDir>$(MSBuildProjectExtensionsPath)\battlehinge\$(BattleHingeVersion)</BattleHingeIntDir>
     </PropertyGroup>
