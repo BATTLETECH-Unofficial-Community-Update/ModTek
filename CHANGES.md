@@ -16,6 +16,13 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.6-UCU
+
+For modders:
+- Settings overrides: a mod's `mod.json` can declare `SettingsOverrides`, partial JSON for another mod by name.
+  ModTek merges it into that mod's `Settings` and into named JSON data files in its folder before any mod's `Init`,
+  restores the files when the override goes away, and logs every override. See [Settings overrides](doc/SETTINGS_OVERRIDES.md).
+
 ## 4.5 - CptMoore
 
 For modders:

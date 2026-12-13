@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ModTek.Features.SettingsOverrides;
 using ModTek.Misc;
 using ModTek.UI;
 using ModTek.Util;
@@ -127,6 +128,12 @@ internal static class ModDefsDatabase
         LoadOrder.SortPaths(modJsons);
         CreateModDefs(modJsons);
         SetupModLoadOrderAndRemoveUnloadableMods();
+        SettingsOverridesFeature.Apply(
+            ModsInLoadOrder().Where(modDef => !ModTek.Config.BlockedMods.Contains(modDef.Name)).ToList(),
+            allModDefs,
+            FilePaths.ModsDirectory,
+            FilePaths.SettingsOverridesDirectory
+        );
 
         // try loading each mod
         var countCurrent = 0;

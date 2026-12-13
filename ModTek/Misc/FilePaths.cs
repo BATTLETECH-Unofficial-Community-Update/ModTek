@@ -23,6 +23,7 @@ internal static class FilePaths
     internal static readonly string MDDBCacheDirectory = Path.Combine(TempModTekDirectory, "Database");
     internal static readonly string ModMDDBPath = Path.Combine(MDDBCacheDirectory, MDD_FILE_NAME);
     internal static readonly string LoadOrderPath = Path.Combine(TempModTekDirectory, "load_order.json");
+    internal static readonly string SettingsOverridesDirectory = Path.Combine(ModTekDirectory, "SettingsOverrides");
     internal static readonly string ModTekModJsonPath = Path.Combine(ModTekDirectory, MOD_JSON_NAME);
     internal static readonly string LogPath = Path.Combine(TempModTekDirectory, "ModTek.log");
 }

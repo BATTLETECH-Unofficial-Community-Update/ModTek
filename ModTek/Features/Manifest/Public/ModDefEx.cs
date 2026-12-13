@@ -122,6 +122,17 @@ public class ModDefEx : IEquatable<ModDefEx>
     // these will be different depending on the mod obviously
     public JObject Settings { get; set; } = new();
 
+    // partial JSON merged into other mods' Settings and data files before any mod's Init, keyed by the target mod's Name
+    public Dictionary<string, SettingsOverride> SettingsOverrides { get; set; } = new();
+
+    public class SettingsOverride
+    {
+        public JObject Settings { get; set; }
+
+        // keyed by a path relative to the target mod's folder
+        public Dictionary<string, JObject> Files { get; set; } = new();
+    }
+
     [JsonProperty]
     internal const string Logs_Description = "Allows to define logs, the `key` specifies the log file path relative to `the mods directory`.";
     [JsonProperty]

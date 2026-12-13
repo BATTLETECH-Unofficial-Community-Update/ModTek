@@ -22,6 +22,7 @@ Since BattleTech 1.7, HBS introduced their own mod-loader, which is based on an 
 - [Manifest Manipulation](doc/MANIFEST.md)
 - [Dynamic Enums / DataAddendumEntries](doc/DATA_ADDENDUM_ENTRIES.md)
 - [Content Pack Assets](doc/CONTENT_PACK_ASSETS.md)
+- [Settings overrides](doc/SETTINGS_OVERRIDES.md): change another mod's settings and data files with a delta
 
 ### YAML defs (UCU only)
 

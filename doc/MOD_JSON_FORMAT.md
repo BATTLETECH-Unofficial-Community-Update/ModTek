@@ -252,6 +252,10 @@ public static class MyAwesomeMod
 }
 ```
 
+### SettingsOverrides
+
+A mod can merge partial JSON into another mod's `Settings` and into the JSON data files in that mod's folder, so a pack ships only what it changes. See [Settings overrides](SETTINGS_OVERRIDES.md).
+
 ### Misc.
 
 |Field|Type|Description|

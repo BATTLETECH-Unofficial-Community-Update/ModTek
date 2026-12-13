@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on CoreCLR: drives SettingsOverridesFeature.Apply of the built ModTek.dll on temporary mod folders.
+       Not part of ModTek.slnx; CI runs it after the u7 build (see ci.yml). Arguments: the lib folder, lib/coreclr10, then BattleTech_Data/Managed. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- compile against Newtonsoft.Json; load the game's copy from the Managed folder at run time, as ModTek does -->
+    <PackageReference Include="Newtonsoft.Json" ExcludeAssets="runtime" />
+    <PackageReference Include="HarmonyX" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>
