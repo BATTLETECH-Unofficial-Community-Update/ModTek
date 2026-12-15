@@ -23,6 +23,16 @@ For modders:
   ModTek merges it into that mod's `Settings` and into named JSON data files in its folder before any mod's `Init`,
   restores the files when the override goes away, and logs every override. See [Settings overrides](doc/SETTINGS_OVERRIDES.md).
 
+## 5.0 - CptMoore, InternetDadCo
+
+For users:
+- Replaced UnityDoorstop with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge).
+- Fixed (custom) soundbanks not unloading correctly.
+
+For modders:
+- Added support for Unity 6 Mono and Unity 7 .NET 10 CoreCLR builds, alongside retail Unity 2018 Mono. Follow the [BattleTech-UCU project](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU) for more information.
+- `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
+
 ## 4.5 - CptMoore
 
 For modders:
