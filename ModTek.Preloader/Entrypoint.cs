@@ -40,12 +40,7 @@ class Entrypoint
                 message += string.Join(Environment.NewLine, e2.LoaderExceptions.Select(x => x.ToString()));
             }
             try { Console.Error.WriteLine(message); } catch { /* ignored */ }
-            try { AppendPreloaderLog(message); }
-            catch
-            {
-                // The normal preloader logger can still have the log open for writing.
-                try { WritePreloaderError(message); } catch { /* ignored */ }
-            }
+            try { AppendPreloaderLog(message); } catch { /* ignored */ }
             Environment.Exit(0);
         }
     }
@@ -81,14 +76,8 @@ class Entrypoint
         var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
         var logFile = Path.GetFullPath(Path.Combine(libDir, "..", "..", ".modtek", "ModTekPreloader.log"));
         Directory.CreateDirectory(Path.GetDirectoryName(logFile));
-        File.AppendAllText(logFile, message + Environment.NewLine);
-    }
-
-    private static void WritePreloaderError(string message)
-    {
-        var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
-        var errorFile = Path.GetFullPath(Path.Combine(libDir, "..", "..", ".modtek", "ModTekPreloader-error.log"));
-        Directory.CreateDirectory(Path.GetDirectoryName(errorFile));
-        File.WriteAllText(errorFile, message + Environment.NewLine);
+        using var stream = File.Open(logFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        using var writer = new StreamWriter(stream);
+        writer.WriteLine(message);
     }
 }
