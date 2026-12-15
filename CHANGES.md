@@ -16,6 +16,11 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.10-UCU
+
+For users:
+- Fixed the game freezing while IRBTModUtils loads (BTA and other packs that use it), introduced in 5.0.9-UCU.
+
 ## 5.0.6-UCU
 
 For modders:
