@@ -20,8 +20,10 @@ internal static class Thread_StartInternal_Patch
         return AccessTools.DeclaredMethod(typeof(Thread), "StartCore") ?? AccessTools.DeclaredMethod(typeof(Thread), "StartInternal");
     }
 
-    public static void Postfix(Thread __instance)
+    // Log before the thread starts: a delay between the start and Thread.Start's return changes the order of a caller's code
+    // and its new thread. IRBTModUtils sets its run flag right after Start, so its log worker quit and the game hung.
+    public static void Prefix(Thread __instance)
     {
-        Log.Debugger.Debug?.Log("A thread was started with ThreadId=" + __instance.ManagedThreadId + Environment.NewLine + new StackTrace(4));
+        Log.Debugger.Debug?.Log("A thread is starting with ThreadId=" + __instance.ManagedThreadId + Environment.NewLine + new StackTrace(4));
     }
 }
