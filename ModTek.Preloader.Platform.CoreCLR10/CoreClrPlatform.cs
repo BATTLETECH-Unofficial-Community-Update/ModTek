@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using ModTek.Common;
 using ModTek.Common.Utils;
 using ModTek.Preloader.Harmony12X;
+using ModTek.Preloader.Loader;
 
 namespace ModTek.Preloader;
 
@@ -39,9 +41,26 @@ internal class CoreClrPlatform : IPreloaderPlatform
         _shimInjector = shimInjector;
         // first thing after the shim cache (and its folder) is set up, before any game assembly loads
         UnityCoreModuleRewriter.EnsureRewritten();
+        InstallSharedGenericDetours();
         CoreClrShimPatches.Register(shimInjector);
         CoreClrInliningPrescanner.Setup();
         AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
+    }
+
+    // before the first patch, so that it sees all of them
+    private static void InstallSharedGenericDetours()
+    {
+        // shortcut: x64 only, SharedGenericDetourTest crashes on emulated ARM64; allow ARM64 once it passes on a Mac
+        var dispatch = Config.Instance.Harmony12XSharedGenericPatchesEnabled && RuntimeInformation.ProcessArchitecture == Architecture.X64;
+        try
+        {
+            SharedGenericDetourFactory.Install(dispatch, Logger.Main.Log);
+            Logger.Main.Log($"[generic-patch] Patches on shared generic code: {(dispatch ? "kept" : "only logged")}");
+        }
+        catch (Exception e)
+        {
+            Logger.Main.Log($"[generic-patch] Could not install, patches on shared generic code will be lost: {e}");
+        }
     }
 
     public Assembly LoadResolvedOriginalAssembly(string assemblyPath)

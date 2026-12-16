@@ -19,6 +19,11 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
 ## 5.0.13-UCU
 
 For modders:
+- On CoreCLR, Harmony patches now stay in effect on any generic class or method with a reference type argument, not only on
+  the game classes listed in earlier releases. The patched method also sees its real `T`. Before, after a patch on
+  `Foo<A>`, `Foo<B>` ran with `T` = `A`. See [Patches on generic code](doc/HARMONY12X.md#patches-on-generic-code).
+- `ModTekPreloader.log` names each such patch and its mod, on lines starting with `[generic-patch]`.
+- Not on ARM64 Macs yet: there, patches outside the listed classes can still be lost, and the log says `AT RISK` or `LOST`.
 - Fixed `ModTekPreloader.config.json` being ignored: its settings were never read. Check yours if you changed any.
 
 ## 5.0.12-UCU

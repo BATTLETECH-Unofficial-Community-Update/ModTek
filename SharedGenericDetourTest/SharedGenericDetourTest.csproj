@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on CoreCLR: patches generic code with the built SharedGenericDetourFactory in place and lets tiered compilation
+       recompile it. Not part of ModTek.slnx; CI runs it after the u7 build (see ci.yml). Arguments: the lib folder, then
+       lib/coreclr10, then optionally `log` for the mode that only reports lost patches. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- compile against HarmonyX; load the copy under test from the argument folders at run time -->
+    <PackageReference Include="HarmonyX" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

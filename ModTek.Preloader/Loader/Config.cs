@@ -15,6 +15,9 @@ internal class Config
     internal readonly string Harmony12XFakeAssemblyLocationEnabled_Description =
         "Make Assembly.Location return the path of the original non-shimmed assembly and not the path to the shimmed assembly. Workaround to some mods expecting their assembly to be in their respective mod directory.";
     internal bool Harmony12XFakeAssemblyLocationEnabled = true;
+    internal readonly string Harmony12XSharedGenericPatchesEnabled_Description =
+        "Unity 7 on x64 only: keep Harmony patches on generic classes and methods working after the runtime recompiles them, with the right type argument. If false, ModTekPreloader.log still names the patches that are at risk or lost.";
+    internal bool Harmony12XSharedGenericPatchesEnabled = true;
 
     internal static Config Instance = new();
 
@@ -29,7 +32,9 @@ internal class Config
                 "Harmony12XLogChannelFilter_Description": "{{Harmony12XLogChannelFilter_Description}}",
                 "Harmony12XLogChannelFilter": {{Harmony12XLogChannelFilter}},
                 "Harmony12XFakeAssemblyLocationEnabled_Description": "{{Harmony12XFakeAssemblyLocationEnabled_Description}}",
-                "Harmony12XFakeAssemblyLocationEnabled": {{Harmony12XFakeAssemblyLocationEnabled.ToString().ToLowerInvariant()}}
+                "Harmony12XFakeAssemblyLocationEnabled": {{Harmony12XFakeAssemblyLocationEnabled.ToString().ToLowerInvariant()}},
+                "Harmony12XSharedGenericPatchesEnabled_Description": "{{Harmony12XSharedGenericPatchesEnabled_Description}}",
+                "Harmony12XSharedGenericPatchesEnabled": {{Harmony12XSharedGenericPatchesEnabled.ToString().ToLowerInvariant()}}
               }
               """
         );
@@ -52,6 +57,9 @@ internal class Config
                             break;
                         case "Harmony12XFakeAssemblyLocationEnabled":
                             Harmony12XFakeAssemblyLocationEnabled = bool.Parse(value);
+                            break;
+                        case "Harmony12XSharedGenericPatchesEnabled":
+                            Harmony12XSharedGenericPatchesEnabled = bool.Parse(value);
                             break;
                     }
                 }

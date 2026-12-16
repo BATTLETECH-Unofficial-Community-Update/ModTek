@@ -29,6 +29,28 @@ Changes in ModTek:
 - ModTek uses HarmonyX itself and prefix skipping was not implemented, meaning other mods can't disable or modify ModTek prefixes yet using the normal Harmony 1 mechanisms.
 - HarmonyX support exists since ModTek v3, and since ModTek v4 its force enabled and can't be disabled anymore.
 
+## Patches on generic code
+
+On Unity 7 (CoreCLR), all reference types share one compiled body of a generic method: `Foo<MechDef>.Get` and
+`Foo<WeaponDef>.Get` are the same code. ModTek handles patches on such code as follows:
+- A patch on one reference type runs for all of them. To limit it to one, check `__instance.GetType()` in the patch.
+- If a reference type has patches of its own, only those run for it.
+- A patch that takes `ref` the result or a parameter is left out for a type it does not fit: `ref GameObject __result` does
+  not run for `Get<Shader>`.
+- Value types and enums have a body each, so a patch on `Foo<int>` runs for `Foo<int>` only.
+
+`.modtek/ModTekPreloader.log` names each patch on shared code, and its mod, on lines starting with `[generic-patch]`:
+
+| Line | Meaning |
+|---|---|
+| `kept` | ModTek keeps the patch in effect. |
+| `kept by the injector` | The method is compiled only once, so the patch stays, but other types run with the patched type as `T`. |
+| `AT RISK` | The patch stops running once the runtime recompiles the method, after some 30 calls. |
+| `LOST` | That has happened. |
+
+On ARM64 Macs, and with `Harmony12XSharedGenericPatchesEnabled` set to `false` in `ModTekPreloader.config.json`, ModTek only
+writes these lines and does not keep the patches.
+
 ## Migration Guide
 
 If your mod uses Harmony 1 and you want to migrate to HarmonyX instead of letting ModTek shim during runtime, one can follow the steps outlined below:
