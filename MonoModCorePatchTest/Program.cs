@@ -1,12 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using System.Runtime.Versioning;
 using System.Threading;
 using MonoMod.Core.Platforms;
 using MonoMod.Core.Platforms.Memory;
+using MonoMod.Core.Utils;
+using MonoMod.Utils;
 
-// Regression test for MonoModCorePatch.targets (BTUCU-Internal#70): MonoMod.Core 1.3.6 spins forever in
+// Regression tests for MonoModCorePatch.targets.
+// Equidistant (BTUCU-Internal#70): MonoMod.Core 1.3.6 spins forever in
 // QueryingPagedMemoryAllocator.TryAllocateNewPage when the low and high candidate pages are equally far from the target.
 // The fake OS below reproduces the layout measured on a hung 3.0.0-12A player.
 public sealed class FakeOs : QueryingMemoryPageAllocatorBase
@@ -28,6 +35,30 @@ public sealed class FakeOs : QueryingMemoryPageAllocatorBase
     public override bool TryAllocatePage(nint size, bool executable, out IntPtr allocated) { allocated = IntPtr.Zero; return false; }
     public override bool TryAllocatePage(IntPtr pageAddr, nint size, bool executable, out IntPtr allocated) { allocated = pageAddr; return true; }
     public override bool TryFreePage(IntPtr pageAddr, out string errorMsg) { errorMsg = null; return true; }
+}
+
+// Writable copy (MonoMod issue 355): on CoreCLR, a detour written through the JIT's writable copy must not ask for executable
+// memory, or SELinux can refuse it and the Harmony patch is lost. This system records what was asked for and writes nothing there.
+public sealed class RecordingSystem(ISystem inner) : ISystem, IInitialize<IArchitecture>
+{
+    public readonly Dictionary<IntPtr, PatchTargetKind> Watched = [];
+
+    public void PatchData(PatchTargetKind targetKind, IntPtr patchTarget, ReadOnlySpan<byte> data, Span<byte> backup)
+    {
+        if (Watched.ContainsKey(patchTarget)) Watched[patchTarget] = targetKind;
+        else inner.PatchData(targetKind, patchTarget, data, backup);
+    }
+
+    void IInitialize<IArchitecture>.Initialize(IArchitecture value) => (inner as IInitialize<IArchitecture>)?.Initialize(value);
+    public OSKind Target => inner.Target;
+    public SystemFeature Features => inner.Features;
+    public Abi? DefaultAbi => inner.DefaultAbi;
+    public IMemoryAllocator MemoryAllocator => inner.MemoryAllocator;
+    public INativeExceptionHelper NativeExceptionHelper => inner.NativeExceptionHelper;
+    public IEnumerable<LoadedModule> EnumerateLoadedModules() => inner.EnumerateLoadedModules();
+    public IEnumerable<string> EnumerateLoadedModuleFiles() => inner.EnumerateLoadedModuleFiles();
+    public nint GetSizeOfReadableMemory(IntPtr start, nint guess) => inner.GetSizeOfReadableMemory(start, guess);
+    public IntPtr GetNativeJitHookConfig(int runtimeMajMin) => inner.GetNativeJitHookConfig(runtimeMajMin);
 }
 
 public static class Program
@@ -58,7 +89,35 @@ public static class Program
         }
         if (got != FakeOs.HighFree) { Console.WriteLine($"FAIL equidistant: allocated at {got:X}, expected {FakeOs.HighFree:X}"); return 1; }
         Console.WriteLine($"PASS equidistant: allocated at {got:X}, " + typeof(QueryingPagedMemoryAllocator).Assembly.Location);
-        return 0;
+        // the Mono copy does not get this fix: Mono has no separate writable copy
+        var framework = typeof(PlatformTriple).Assembly.GetCustomAttribute<TargetFrameworkAttribute>()!.FrameworkName;
+        return framework.StartsWith(".NETCoreApp", StringComparison.Ordinal) ? RunWritableCopy() : 0;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int RunWritableCopy()
+    {
+        var system = new RecordingSystem(PlatformTriple.CreateCurrentSystem());
+        var arch = PlatformTriple.CreateCurrentArchitecture(system);
+        var triple = new PlatformTriple(arch, system, PlatformTriple.CreateCurrentRuntime(system, arch));
+        var code = Marshal.AllocHGlobal(0x3000); // stands in for a method body, its writable copy and the patch
+        for (var i = 0; i < 0x3000; i++) Marshal.WriteByte(code, i, 0x90); // nop: CreateNativeDetour decodes the body
+        IntPtr copy = code + 0x1000, to = code + 0x2000;
+
+        var failed = 0;
+        foreach (var native in new[] { false, true })
+        foreach (var rw in new[] { copy, code })
+        {
+            const PatchTargetKind none = (PatchTargetKind)(-1);
+            system.Watched[code] = system.Watched[copy] = none;
+            if (native) GC.SuppressFinalize(triple.CreateNativeDetour(code, to, -1, rw).Simple);
+            else GC.SuppressFinalize(triple.CreateSimpleDetour(code, to, -1, rw)); // its finalizer would undo it
+            var expected = rw == code ? PatchTargetKind.Executable : PatchTargetKind.ReadOnly;
+            var ok = system.Watched[rw] == expected && system.Watched[rw == code ? copy : code] == none;
+            if (!ok) failed++;
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} writable copy: {(native ? "CreateNativeDetour" : "CreateSimpleDetour")} {(rw == code ? "in place" : "through the copy")} asked for {system.Watched[rw]}, expected {expected}");
+        }
+        return failed == 0 ? 0 : 1;
     }
 
     private static long Allocate()

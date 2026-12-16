@@ -21,6 +21,8 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
 For users:
 - Fixed mod changes to definition files stopping partway through loading: with CustomLocalization, a game played in
   another language could show untranslated text, and CustomAmmoCategories skipped ammunition types loaded later.
+- Fixed mods losing some of their Harmony patches at random during play on Linux systems where SELinux blocks executable
+  heap memory (the default on Fedora).
 
 For modders:
 - On CoreCLR, Harmony patches on `BattleTech.Data.DataManager.StringDataLoadRequest<T>` now stay in effect. A
