@@ -27,7 +27,8 @@ internal static class Injector
     // (tiered compilation), which silently drops a patch on a generic class, and it may inline a small method into its
     // callers. Each entry's methods are compiled once, fully optimized, and never inlined.
     // Add a class only if its patched methods behave the same for every type argument the game uses: reference-type
-    // instantiations share one body, so a patch on Foo<A> also runs for Foo<B> with T bound to A.
+    // instantiations share one body, so a patch on Foo<A> also runs for Foo<B> with T bound to A. Some mods count on
+    // that, so do not narrow a patch to the type argument it names without reading what the patch does.
     private static readonly string[] PATCHABLE_GENERIC_TYPES =
     [
         "HBS.Data.DictionaryStore`1", // CustomUnits, on MechDef: without it vehicle salvage throws and comes up empty
@@ -35,6 +36,10 @@ internal static class Injector
         // later in a session mix the old and new formats and cannot be read back
         "BattleTech.Save.Core.SaveBlock`1",
         "BattleTech.Save.Core.MultiReadSaveBlock`1",
+        // CustomAmmoCategories and CustomLocalization patch OnLoadedWithText on WeaponDef only, to see the text of every
+        // definition of every type: without it, ammunition loaded later gets no custom section or generic ammo box, and
+        // later files are not localized. OnLoadedWithText does not use T.
+        "BattleTech.Data.DataManager/StringDataLoadRequest`1",
     ];
 
     public static void Inject(IAssemblyResolver resolver)

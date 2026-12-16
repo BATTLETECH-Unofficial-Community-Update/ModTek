@@ -18,7 +18,13 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
 
 ## 5.0.13-UCU
 
+For users:
+- Fixed mod changes to definition files stopping partway through loading: with CustomLocalization, a game played in
+  another language could show untranslated text, and CustomAmmoCategories skipped ammunition types loaded later.
+
 For modders:
+- On CoreCLR, Harmony patches on `BattleTech.Data.DataManager.StringDataLoadRequest<T>` now stay in effect. A
+  patch on one reference type, such as `StringDataLoadRequest<WeaponDef>.OnLoadedWithText`, runs for all of them.
 - On CoreCLR, Harmony patches now stay in effect on any generic class or method with a reference type argument, not only on
   the game classes listed in earlier releases. The patched method also sees its real `T`. Before, after a patch on
   `Foo<A>`, `Foo<B>` ran with `T` = `A`. See [Patches on generic code](doc/HARMONY12X.md#patches-on-generic-code).
