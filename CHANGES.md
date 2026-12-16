@@ -27,11 +27,11 @@ For users:
 For modders:
 - On CoreCLR, Harmony patches on `BattleTech.Data.DataManager.StringDataLoadRequest<T>` now stay in effect. A
   patch on one reference type, such as `StringDataLoadRequest<WeaponDef>.OnLoadedWithText`, runs for all of them.
-- On CoreCLR, Harmony patches now stay in effect on any generic class or method with a reference type argument, not only on
-  the game classes listed in earlier releases. The patched method also sees its real `T`. Before, after a patch on
-  `Foo<A>`, `Foo<B>` ran with `T` = `A`. See [Patches on generic code](doc/HARMONY12X.md#patches-on-generic-code).
-- `ModTekPreloader.log` names each such patch and its mod, on lines starting with `[generic-patch]`.
-- Not on ARM64 Macs yet: there, patches outside the listed classes can still be lost, and the log says `AT RISK` or `LOST`.
+- On CoreCLR, `ModTekPreloader.log` now names each Harmony patch on a generic class or method with a reference type
+  argument, and its mod, on lines starting with `[generic-patch]`. `AT RISK` means the patch can stop running during play,
+  `LOST` that it has. See [Patches on generic code](doc/HARMONY12X.md#patches-on-generic-code).
+- New setting `Harmony12XSharedGenericPatchesEnabled` in `ModTekPreloader.config.json`, off by default and x64 only: set it
+  to `true` to keep those patches in effect. The patched method then also sees its real `T`.
 - Fixed `ModTekPreloader.config.json` being ignored: its settings were never read. Check yours if you changed any.
 
 ## 5.0.12-UCU
