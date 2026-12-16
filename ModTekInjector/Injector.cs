@@ -23,6 +23,16 @@ internal static class Injector
         ("WwiseDefinitions", "PERSISTENT_BANK_IDS"), // CustomVoices, CommanderPortraitLoader
     ];
 
+    // Game generic classes whose Harmony patches must not be lost. CoreCLR recompiles a hot method from its original IL
+    // (tiered compilation), which silently drops a patch on a generic class, and it may inline a small method into its
+    // callers. Each entry's methods are compiled once, fully optimized, and never inlined.
+    // Add a class only if its patched methods behave the same for every type argument: reference-type instantiations share
+    // one body, so a patch on Foo<A> also runs for Foo<B> with T bound to A.
+    private static readonly string[] PATCHABLE_GENERIC_TYPES =
+    [
+        "HBS.Data.DictionaryStore`1", // CustomUnits, on MechDef: without it vehicle salvage throws and comes up empty
+    ];
+
     public static void Inject(IAssemblyResolver resolver)
     {
         Console.WriteLine($"Injecting call to {MODTEK_INIT_TYPE}.{MODTEK_INIT_METHOD} from {GAME_HOOK_TYPE}.{GAME_HOOK_METHOD}");
@@ -31,6 +41,27 @@ internal static class Injector
         var modtek = resolver.Resolve(new AssemblyNameReference("ModTek", null));
         InjectCall(game, modtek);
         ClearInitOnly(game);
+        KeepGenericPatches(game);
+    }
+
+    private static void KeepGenericPatches(AssemblyDefinition game)
+    {
+        // not in older Cecil enums
+        const MethodImplAttributes AggressiveOptimization = (MethodImplAttributes)0x200;
+        foreach (var typeName in PATCHABLE_GENERIC_TYPES)
+        {
+            var type = game.MainModule.GetType(typeName);
+            if (type == null)
+            {
+                Console.WriteLine($"Generic type {typeName} not found; left as it is");
+                continue;
+            }
+            Console.WriteLine($"Keeping Harmony patches on the methods of {typeName}");
+            foreach (var method in type.Methods.Where(m => m.HasBody))
+            {
+                method.ImplAttributes |= MethodImplAttributes.NoInlining | AggressiveOptimization;
+            }
+        }
     }
 
     private static void ClearInitOnly(AssemblyDefinition game)

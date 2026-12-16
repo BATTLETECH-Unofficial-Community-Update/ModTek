@@ -16,6 +16,15 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## Unreleased
+
+For users:
+- Fixed no salvage after a mission with destroyed vehicles, in mod packs where CustomUnits treats vehicles as 'Mechs (BattleTech-UCU #103).
+
+For modders:
+- On CoreCLR, Harmony patches on `HBS.Data.DictionaryStore<T>` now stay in effect. A patch on a generic class closed over a
+  reference type also runs for every other reference type, with `T` bound to the patched one.
+
 ## 5.0.10-UCU
 
 For users:
