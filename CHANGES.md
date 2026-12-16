@@ -20,10 +20,13 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
 
 For users:
 - Fixed no salvage after a mission with destroyed vehicles, in mod packs where CustomUnits treats vehicles as 'Mechs (BattleTech-UCU #103).
+- Fixed saves being written broken after about 30 saves in one session, in mod packs that change the save format (JwTweaks
+  improved save serialization). Those broken saves are missing from the load list; this fix does not bring them back.
 
 For modders:
-- On CoreCLR, Harmony patches on `HBS.Data.DictionaryStore<T>` now stay in effect. A patch on a generic class closed over a
-  reference type also runs for every other reference type, with `T` bound to the patched one.
+- On CoreCLR, Harmony patches on `HBS.Data.DictionaryStore<T>`, `BattleTech.Save.Core.SaveBlock<T>` and
+  `MultiReadSaveBlock<T>` now stay in effect. A patch on a generic class closed over a reference type also runs for every
+  other reference type, with `T` bound to the patched one.
 
 ## 5.0.10-UCU
 
