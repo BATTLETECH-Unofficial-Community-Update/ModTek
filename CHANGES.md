@@ -16,6 +16,11 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.13-UCU
+
+For modders:
+- Fixed `ModTekPreloader.config.json` being ignored: its settings were never read. Check yours if you changed any.
+
 ## 5.0.12-UCU
 
 For users:
