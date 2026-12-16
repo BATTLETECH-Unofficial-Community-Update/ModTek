@@ -16,8 +16,8 @@ internal class Config
         "Make Assembly.Location return the path of the original non-shimmed assembly and not the path to the shimmed assembly. Workaround to some mods expecting their assembly to be in their respective mod directory.";
     internal bool Harmony12XFakeAssemblyLocationEnabled = true;
     internal readonly string Harmony12XSharedGenericPatchesEnabled_Description =
-        "Unity 7 on x64 only: keep Harmony patches on generic classes and methods working after the runtime recompiles them, with the right type argument. Either way, ModTekPreloader.log names the patches that are at risk or lost.";
-    internal bool Harmony12XSharedGenericPatchesEnabled = false;
+        "Unity 7 on x64 only: keep Harmony patches on generic classes and methods working after the runtime recompiles them, with the right type argument. If false, ModTekPreloader.log still names the patches that are at risk or lost.";
+    internal bool Harmony12XSharedGenericPatchesEnabled = true;
 
     internal static Config Instance = new();
 
