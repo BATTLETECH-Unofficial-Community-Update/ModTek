@@ -16,7 +16,7 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
-## Unreleased
+## 5.0.12-UCU
 
 For users:
 - Fixed no salvage after a mission with destroyed vehicles, in mod packs where CustomUnits treats vehicles as 'Mechs (BattleTech-UCU #103).
