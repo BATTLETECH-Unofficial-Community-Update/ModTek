@@ -16,6 +16,12 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.16-UCU
+
+For users:
+- Fixed mods whose library is marked as x64-only failing to load on Apple Silicon Macs, along with every mod that depends
+  on them; in BattleTech Advanced this was ResultOrientedItems and BT Advanced Core (BattleTech-UCU #108).
+
 ## 5.0.15-UCU
 
 For users:
