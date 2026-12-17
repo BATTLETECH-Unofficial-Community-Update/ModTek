@@ -16,6 +16,12 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.14-UCU
+
+For users:
+- Fixed a crash (stack overflow) while finishing loading mods when a mod's library refers to a framework assembly the game
+  doesn't have, seen with BattleTech Advanced on Linux (BattleTech-UCU #107).
+
 ## 5.0.13-UCU
 
 For users:
