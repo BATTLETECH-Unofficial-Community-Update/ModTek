@@ -38,7 +38,9 @@ internal class MDDBCache
 
     internal MDDBCache()
     {
-        PersistentFilePath = Path.Combine(PersistentDirPath, "database_cache.json");
+        // change the version to have every install rebuild its database once
+        // v2: up to 5.0.17-UCU, resources that failed to index were cached as if they had been indexed
+        PersistentFilePath = Path.Combine(PersistentDirPath, "database_cache_v2.json");
 
         if (File.Exists(PersistentFilePath) && File.Exists(ModMDDBPath))
         {
@@ -122,11 +124,13 @@ internal class MDDBCache
         }
 
         SetHasChangedAndRemoveIndex();
+        var indexed = false;
         sw.Start();
         try
         {
             Log.Main.Info?.Log($"MDDBCache: Indexing {entry.ToShortString()}");
             MDDBIndexer.InstantiateResourceAndUpdateMDDB(entry, json);
+            indexed = true;
         }
         catch (Exception e)
         {
@@ -134,7 +138,13 @@ internal class MDDBCache
         }
         sw.Stop();
         Log.Main.Info?.LogIfSlow(sw, "InstantiateResourceAndUpdateMDDB", 10000); // every 10s log total and reset
-        if (!entry.IsVanillaOrDlc())
+        if (!indexed)
+        {
+            // keep it out of the cache, so indexing is tried again on the next start,
+            // e.g. a contract fails as long as the mod adding its contract type doesn't load
+            CachedItems.Remove(key);
+        }
+        else if (!entry.IsVanillaOrDlc())
         {
             CachedItems[key] = FileVersionTuple.From(entry);
         }

@@ -41,6 +41,8 @@ jobs:
             dotnet run --project HarmonyXInterop/NestedWrapperTest --configuration Release -- "$btdir/Mods/ModTek/lib" "$btdir/Mods/ModTek/lib/coreclr10"
             # Settings overrides: merges, restores, conflict order and skips of SettingsOverridesFeature.Apply.
             dotnet run --project SettingsOverridesTest --configuration Release -- "$btdir/Mods/ModTek/lib" "$btdir/Mods/ModTek/lib/coreclr10" "$btdir/BattleTech_Data/Managed"
+            # Database cache: failed resources are retried and changed files are noticed, in a timezone behind UTC.
+            TZ=America/Chicago dotnet run --project MDDBCacheTest --configuration Release -- "$btdir/Mods/ModTek/lib" "$btdir/Mods/ModTek/lib/coreclr10" "$btdir/BattleTech_Data/Managed"
             # Patches on shared generic code: kept through tiered compilation with the right type argument, or reported as lost.
             dotnet run --project SharedGenericDetourTest --configuration Release -- "$btdir/Mods/ModTek/lib" "$btdir/Mods/ModTek/lib/coreclr10"
             dotnet run --project SharedGenericDetourTest --configuration Release -- "$btdir/Mods/ModTek/lib" "$btdir/Mods/ModTek/lib/coreclr10" log

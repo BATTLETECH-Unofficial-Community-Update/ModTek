@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on CoreCLR: drives MDDBCache.CacheUpdate and the lazy file tracking of the built ModTek.dll.
+       Not part of ModTek.slnx; CI runs it after the u7 build (see ci.yml), in a timezone behind UTC.
+       Arguments: the lib folder, lib/coreclr10, then BattleTech_Data/Managed. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="HarmonyX" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

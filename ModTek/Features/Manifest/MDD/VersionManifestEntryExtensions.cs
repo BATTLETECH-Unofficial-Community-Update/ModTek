@@ -39,7 +39,9 @@ internal static class VersionManifestEntryExtensions
     }
 
     // lazily call GetLastWriteTimeUtc, as a proper UpdatedOn is only required when merging or indexing
-    internal static readonly DateTime UpdatedOnLazyTracking = DateTime.MinValue;
+    // has to be UTC: VersionManifestEntry converts to UTC, which shifts an unspecified kind in timezones behind UTC,
+    // the value is then never recognized as lazy and changed files are never noticed
+    internal static readonly DateTime UpdatedOnLazyTracking = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
     internal static DateTime GetUpdatedOnForTracking(this VersionManifestEntry entry)
     {
         var value = entry.UpdatedOn;

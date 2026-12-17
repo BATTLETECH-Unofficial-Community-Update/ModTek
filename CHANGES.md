@@ -16,6 +16,14 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.18-UCU
+
+For users:
+- Fixed contracts, weapons and events staying missing after a start in which a mod they need didn't load. In BattleTech
+  Advanced on Apple Silicon Macs this showed as "Failed to load Operation Stiletto" (BattleTech-UCU #120). ModTek rebuilds
+  its database once after this update, so the first start takes longer.
+- Fixed changes to mod files going unnoticed until `Mods/.modtek` was deleted, in timezones behind UTC such as the Americas.
+
 ## 5.0.17-UCU
 
 For users:
