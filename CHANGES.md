@@ -20,6 +20,8 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
 
 For users:
 - Dropped Unity 6 builds (`ModTek-Unity6.zip`); UCU releases now ship `ModTek-Unity7.zip` for Unity 7 only.
+- Fixed Attack Improvement Mod failing to patch building damage, which left hits on buildings out of its attack log
+  (BattleTech-UCU #108).
 
 ## 5.0.16-UCU
 

@@ -50,13 +50,14 @@ internal class DynamicShimInjector
 
     // The shim step for one mod assembly: relinks old Harmony references and, where the runtime enforces access checks,
     // adds IgnoresAccessChecksTo and rewrites CoreCLR-incompatible metadata (CPU-specific headers, <Module>-nested types).
-    // True when the definition changed.
+    // Known mod bugs are fixed on every runtime. True when the definition changed.
     internal bool PatchModAssembly(AssemblyDefinition assemblyDefinition)
     {
         var relinked = DetectAndPatchHarmony(assemblyDefinition);
         var accessGranted = addIgnoresAccessChecks && AccessChecksInjector.AddIgnoresAccessChecksTo(assemblyDefinition);
         var coreClrCompat = addIgnoresAccessChecks && CoreClrCompatRewriter.Patch(assemblyDefinition);
-        return relinked || accessGranted || coreClrCompat;
+        var bugFixed = ModBugFixes.Patch(assemblyDefinition);
+        return relinked || accessGranted || coreClrCompat || bugFixed;
     }
 
     internal bool DetectAndPatchHarmony(AssemblyDefinition assemblyDefinition)

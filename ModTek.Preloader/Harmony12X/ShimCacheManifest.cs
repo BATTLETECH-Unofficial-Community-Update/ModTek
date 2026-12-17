@@ -22,8 +22,9 @@ internal class ShimCacheManifest
         _platform = platform;
         _injector = injector;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
-        // metadata rewrites (AnyCPU retargeting / <Module>-nested types), and embedded shimmed-location attribute
-        manifestHeader = "shim-v7 "+ InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
+        // metadata rewrites (AnyCPU retargeting / <Module>-nested types), known mod bug fixes, and embedded
+        // shimmed-location attribute
+        manifestHeader = "shim-v8 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
         Load();
     }
 
