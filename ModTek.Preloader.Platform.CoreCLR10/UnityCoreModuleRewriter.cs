@@ -7,7 +7,7 @@ using Mono.Cecil.Cil;
 
 namespace ModTek.Preloader;
 
-// Unity 6/7 changed UnityEngine.CoreModule in two ways that break mods built against Unity 2018:
+// Unity 7 changed UnityEngine.CoreModule in two ways that break mods built against Unity 2018:
 //  1. UnityEngine.Input moved to UnityEngine.InputLegacyModule with no type forwarder left behind, so any mod method that
 //     touches Input throws TypeLoadException when it is compiled. The rewrite adds the forwarder.
 //  2. Block-compressed textures (DXT1/5, BC4/5/7, crunched) must have sizes divisible by 4. Unity 2018 accepted any size,

@@ -18,17 +18,12 @@ internal static class Mono472ShimPatches
         );
     }
 
-    // Unity 6 Mono's LoadFrom helper adds a StackCrawlMark& parameter, while retail 2018.4 uses (string, bool)
     private static class AssemblyLoadFromPatch
     {
         private static MethodBase TargetMethod()
         {
             const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
-            var stackCrawlMark = typeof(object).Assembly.GetType("System.Threading.StackCrawlMark")?.MakeByRefType();
-            return (stackCrawlMark != null
-                    ? typeof(Assembly).GetMethod(nameof(Assembly.LoadFrom), flags, null, new[] { typeof(string), typeof(bool), stackCrawlMark }, null)
-                    : null)
-                ?? typeof(Assembly).GetMethod(nameof(Assembly.LoadFrom), flags, null, new[] { typeof(string), typeof(bool) }, null)
+            return typeof(Assembly).GetMethod(nameof(Assembly.LoadFrom), flags, null, new[] { typeof(string), typeof(bool) }, null)
                 ?? typeof(Assembly).GetMethod(nameof(Assembly.LoadFrom), BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
         }
 

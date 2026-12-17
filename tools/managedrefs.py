@@ -7,12 +7,11 @@ import re
 import zipfile
 
 parser = argparse.ArgumentParser()
-parser.add_argument("profile", choices=("retail", "ucu6", "ucu7", "bundle"))
+parser.add_argument("profile", choices=("retail", "ucu7", "bundle"))
 parser.add_argument("managed", type=Path)
 parser.add_argument("version")
 parser.add_argument("output", type=Path)
 parser.add_argument("--retail-managed", type=Path)
-parser.add_argument("--ucu6-managed", type=Path)
 args = parser.parse_args()
 if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", args.version):
     parser.error("version must be a NuGet version")
@@ -24,7 +23,7 @@ required = ("Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll", "Dapper.Unit
 mono_bcl = ("mscorlib.dll", "System.dll", "System.Core.dll", "System.Data.dll", "System.Xml.dll")
 def gather(managed, include_mono_bcl=False):
     if managed is None:
-        parser.error("bundle requires --retail-managed and --ucu6-managed")
+        parser.error("bundle requires --retail-managed")
     names = required + (mono_bcl if include_mono_bcl else ())
     files = [managed / name for name in names]
     files += sorted(managed.glob("UnityEngine.*Module.dll"))
@@ -32,10 +31,9 @@ def gather(managed, include_mono_bcl=False):
         parser.error(f"{managed} is missing a required assembly or UnityEngine modules")
     return files
 
-groups = [(f"ref/{framework}", gather(args.managed, include_mono_bcl=args.profile in ("retail", "ucu6")))]
+groups = [(f"ref/{framework}", gather(args.managed, include_mono_bcl=args.profile == "retail"))]
 if args.profile == "bundle":
-    groups += [("references/retail", gather(args.retail_managed, include_mono_bcl=True)),
-               ("references/ucu6", gather(args.ucu6_managed, include_mono_bcl=True))]
+    groups += [("references/retail", gather(args.retail_managed, include_mono_bcl=True))]
 nuspec = f'''<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd"><metadata>
 <id>{package}</id><version>{args.version}</version>

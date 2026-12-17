@@ -16,6 +16,11 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.17-UCU
+
+For users:
+- Dropped Unity 6 builds (`ModTek-Unity6.zip`); UCU releases now ship `ModTek-Unity7.zip` for Unity 7 only.
+
 ## 5.0.16-UCU
 
 For users:
