@@ -13,10 +13,11 @@ namespace ModTek.Preloader;
 //  2. Block-compressed textures (DXT1/5, BC4/5/7, crunched) must have sizes divisible by 4. Unity 2018 accepted any size,
 //     and mods create e.g. a 2x2 DXT5 texture before LoadImage. The rewrite demotes such textures to RGBA32 (BC6H is HDR and
 //     is left alone).
-// The rewritten copy goes to AssembliesShimmed\UnityEngine.CoreModule.dll. The UCU CoreCLR loader serves that file in place
-// of Managed\UnityEngine.CoreModule.dll if it exists when the runtime first opens CoreModule, which happens later in the
-// preloader. It must therefore be written right after ShimCacheManifest has (possibly) wiped that folder and before
-// anything loads a game assembly. A copy written any later is only used by the next start.
+// The rewritten copy goes to AssembliesShimmed\UnityEngine.CoreModule.dll. BattleHinge puts AssembliesShimmed ahead
+// of Managed\ on CoreCLR APP_PATHS (`7000.override`), so the runtime loads that file in place of
+// Managed\UnityEngine.CoreModule.dll if it exists when CoreModule first loads later in the preloader. It must
+// therefore be written right after ShimCacheManifest has (possibly) wiped or pruned that folder and before anything
+// loads a game assembly. A copy written any later is only used by the next start.
 internal static class UnityCoreModuleRewriter
 {
     private const string FileName = "UnityEngine.CoreModule.dll";

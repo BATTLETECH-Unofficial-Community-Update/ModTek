@@ -7,6 +7,7 @@ using System.Reflection;
 using HarmonyLib;
 using ModTek.Common;
 using ModTek.Common.Globals;
+using ModTek.Injectors;
 using ModTek.Preloader.Loader;
 using Mono.Cecil;
 using MonoMod.Core.Platforms;
@@ -19,7 +20,6 @@ namespace ModTek.Preloader.Harmony12X;
 internal static class CoreClrInliningPrescanner
 {
     private const BindingFlags DeclaredAll = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-    private static readonly ReaderParameters DeferredReaderParams = new() { ReadingMode = ReadingMode.Deferred };
 
     private static readonly Dictionary<string, List<PatchTargetSpec>> SpecsByAssembly = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<PatchTargetSpec> UnscopedSpecs = new();
@@ -47,16 +47,39 @@ internal static class CoreClrInliningPrescanner
         public bool IsPatchAll;
     }
 
-    internal static void Setup()
+    internal static void Setup(AssemblyDirectoryLayout directoryLayout)
     {
         var sw = Stopwatch.StartNew();
         var scannedAssemblies = 0;
         var specCount = 0;
 
-        foreach (var dllPath in EnumerateModAssemblies())
+        using (var resolver = directoryLayout.CreateReadOnlyResolver())
         {
-            scannedAssemblies++;
-            specCount += ScanAssembly(dllPath);
+            string currentModDirectory = null;
+            resolver.ResolveFailure += (_, reference) =>
+            {
+                if (currentModDirectory == null)
+                {
+                    return null;
+                }
+
+                var candidate = Path.Combine(currentModDirectory, reference.Name + ".dll");
+                return File.Exists(candidate)
+                    ? AssemblyDefinition.ReadAssembly(candidate, new ReaderParameters { ReadingMode = ReadingMode.Deferred, AssemblyResolver = resolver })
+                    : null;
+            };
+            var readerParams = new ReaderParameters
+            {
+                ReadingMode = ReadingMode.Deferred,
+                AssemblyResolver = resolver
+            };
+
+            foreach (var dllPath in EnumerateModAssemblies())
+            {
+                currentModDirectory = Path.GetDirectoryName(dllPath);
+                scannedAssemblies++;
+                specCount += ScanAssembly(dllPath, readerParams);
+            }
         }
 
         sw.Stop();
@@ -92,12 +115,12 @@ internal static class CoreClrInliningPrescanner
         }
     }
 
-    private static int ScanAssembly(string assemblyPath)
+    private static int ScanAssembly(string assemblyPath, ReaderParameters readerParams)
     {
         var collected = 0;
         try
         {
-            using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, DeferredReaderParams);
+            using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, readerParams);
             foreach (var module in assembly.Modules)
             {
                 if (!module.AssemblyReferences.Any(r => HarmonyVersion.SupportedVersions.Any(h => h.Name == r.Name)))

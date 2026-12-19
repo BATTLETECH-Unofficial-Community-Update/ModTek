@@ -9,9 +9,6 @@ namespace ModTek.Common;
 [Serializable]
 internal sealed class AssemblyDirectoryLayout
 {
-    private const string BattleHingeSearchPathsEnvVar = "BH_ASSEMBLY_SEARCH_PATHS";
-
-    private readonly string _normalizedModTekLibDirectory = NormalizeDirectory(Paths.ModTekLibDirectory);
     private readonly string[] _readOnlyDirectories;
 
     private AssemblyDirectoryLayout(string platformLibDirectory, string fallbackLibDirectory)
@@ -29,34 +26,16 @@ internal sealed class AssemblyDirectoryLayout
         var searchDirectories = new List<string>();
         var searchSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var bhSearchDirectories = ParseBattleHingeSearchPaths();
-        if (bhSearchDirectories.Count > 0)
+        AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, Paths.ModTekLibDirectory);
+        AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, PlatformLibDirectory);
+        AddUniqueDirectory(searchDirectories, searchSeen, Paths.AssembliesOverrideDirectory);
+        AddUniqueDirectory(searchDirectories, searchSeen, PlatformLibDirectory);
+        AddUniqueDirectory(searchDirectories, searchSeen, Paths.ModTekLibDirectory);
+        AddUniqueDirectory(searchDirectories, searchSeen, Paths.ManagedDirectory);
+        if (FallbackLibDirectory != null)
         {
-            AddUniqueDirectory(searchDirectories, searchSeen, Paths.AssembliesOverrideDirectory);
-            foreach (var dir in bhSearchDirectories)
-            {
-                AddUniqueDirectory(searchDirectories, searchSeen, dir);
-                if (IsUnderDirectory(dir, _normalizedModTekLibDirectory))
-                {
-                    AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, dir);
-                }
-            }
-            AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, Paths.ModTekLibDirectory);
-            AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, PlatformLibDirectory);
-        }
-        else
-        {
-            AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, Paths.ModTekLibDirectory);
-            AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, PlatformLibDirectory);
-            AddUniqueDirectory(searchDirectories, searchSeen, Paths.AssembliesOverrideDirectory);
-            AddUniqueDirectory(searchDirectories, searchSeen, PlatformLibDirectory);
-            AddUniqueDirectory(searchDirectories, searchSeen, Paths.ModTekLibDirectory);
-            AddUniqueDirectory(searchDirectories, searchSeen, Paths.ManagedDirectory);
-            if (FallbackLibDirectory != null)
-            {
-                AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, FallbackLibDirectory);
-                AddUniqueDirectory(searchDirectories, searchSeen, FallbackLibDirectory);
-            }
+            AddUniqueDirectory(modTekLibDirectories, modTekLibSeen, FallbackLibDirectory);
+            AddUniqueDirectory(searchDirectories, searchSeen, FallbackLibDirectory);
         }
 
         _readOnlyDirectories = new string[modTekLibDirectories.Count];
@@ -104,33 +83,6 @@ internal sealed class AssemblyDirectoryLayout
         return fileNameWithoutExtension == "Dapper.Unity" ? "Dapper" : fileNameWithoutExtension;
     }
 
-    private static List<string> ParseBattleHingeSearchPaths()
-    {
-        var raw = Environment.GetEnvironmentVariable(BattleHingeSearchPathsEnvVar);
-        var directories = new List<string>();
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return directories;
-        }
-
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in raw.Split(new[] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var trimmed = entry.Trim();
-            if (trimmed.Length == 0)
-            {
-                continue;
-            }
-
-            var rooted = Path.IsPathRooted(trimmed)
-                ? trimmed
-                : Path.Combine(Paths.BaseDirectory, trimmed);
-            AddUniqueDirectory(directories, seen, NormalizeDirectory(rooted));
-        }
-
-        return directories;
-    }
-
     private static void AddUniqueDirectory(List<string> target, HashSet<string> seen, string directory)
     {
         var normalized = NormalizeDirectory(directory);
@@ -138,19 +90,6 @@ internal sealed class AssemblyDirectoryLayout
         {
             target.Add(directory);
         }
-    }
-
-    private static bool IsUnderDirectory(string candidateNormalized, string rootNormalized)
-    {
-        if (string.Equals(candidateNormalized, rootNormalized, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return candidateNormalized.Length > rootNormalized.Length
-            && candidateNormalized.StartsWith(rootNormalized, StringComparison.OrdinalIgnoreCase)
-            && (candidateNormalized[rootNormalized.Length] == Path.DirectorySeparatorChar
-                || candidateNormalized[rootNormalized.Length] == Path.AltDirectorySeparatorChar);
     }
 
     private static string NormalizeDirectory(string directory)

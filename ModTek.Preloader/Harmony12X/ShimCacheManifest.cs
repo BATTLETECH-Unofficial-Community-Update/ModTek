@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using ModTek.Injectors;
@@ -35,6 +36,7 @@ internal class ShimCacheManifest
             if (File.Exists(Paths.ShimmedCacheManifestFile))
             {
                 var headerProcessed = false;
+                var pruned = false;
                 foreach (var line in File.ReadAllLines(Paths.ShimmedCacheManifestFile))
                 {
                     if (!headerProcessed)
@@ -49,7 +51,24 @@ internal class ShimCacheManifest
                     }
 
                     var entry = new CacheEntry(line);
+                    if (!IsCacheEntryValid(entry))
+                    {
+                        pruned = true;
+                        continue;
+                    }
+
                     data[entry.OriginalPath] = entry;
+                }
+
+                if (!headerProcessed)
+                {
+                    throw new CacheInvalidatedException();
+                }
+
+                PruneStaleShimmedAssemblies();
+                if (pruned)
+                {
+                    Save();
                 }
 
                 Logger.Main.Log("Shimmed cache manifest is up to date.");
@@ -66,6 +85,83 @@ internal class ShimCacheManifest
             File.Delete(Paths.ShimmedCacheManifestFile);
         }
         FileUtils.SetupCleanDirectory(Paths.AssembliesShimmedDirectory);
+    }
+
+    private static bool IsCacheEntryValid(CacheEntry entry)
+    {
+        var originalAbs = ResolveOriginalPath(entry.OriginalPath);
+        if (originalAbs == null || !File.Exists(originalAbs))
+        {
+            return false;
+        }
+
+        if (CacheEntry.GetTimeFromFile(originalAbs) != entry.Time)
+        {
+            return false;
+        }
+
+        return !string.IsNullOrEmpty(entry.AbsolutePath) && File.Exists(entry.AbsolutePath);
+    }
+
+    private static string ResolveOriginalPath(string storedOriginalPath)
+    {
+        if (string.IsNullOrEmpty(storedOriginalPath))
+        {
+            return null;
+        }
+
+        if (Path.IsPathRooted(storedOriginalPath))
+        {
+            return storedOriginalPath;
+        }
+
+        return new Uri(new Uri(Paths.BaseDirectory), storedOriginalPath).LocalPath;
+    }
+
+    private void PruneStaleShimmedAssemblies()
+    {
+        if (!Directory.Exists(Paths.AssembliesShimmedDirectory))
+        {
+            return;
+        }
+
+        // UnityCoreModuleRewriter manages AssembliesShimmed/UnityEngine.CoreModule.dll outside _Manifest.csv.
+        var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            Path.GetFullPath(Path.Combine(Paths.AssembliesShimmedDirectory, "UnityEngine.CoreModule.dll"))
+        };
+        foreach (var entry in data.Values)
+        {
+            if (!string.IsNullOrEmpty(entry.AbsolutePath))
+            {
+                keep.Add(Path.GetFullPath(entry.AbsolutePath));
+            }
+        }
+
+        var prunedCount = 0;
+        foreach (var dll in Directory.GetFiles(Paths.AssembliesShimmedDirectory, "*.dll"))
+        {
+            if (keep.Contains(Path.GetFullPath(dll)))
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Delete(dll);
+                prunedCount++;
+                Logger.Main.Log($"Removed stale shimmed assembly `{FileUtils.GetRelativePath(dll)}`.");
+            }
+            catch (Exception e)
+            {
+                Logger.Main.Log($"Failed to remove stale shimmed assembly `{FileUtils.GetRelativePath(dll)}`: {e.Message}");
+            }
+        }
+
+        if (prunedCount > 0)
+        {
+            Logger.Main.Log($"Pruned {prunedCount} stale assembly(s) from `{FileUtils.GetRelativePath(Paths.AssembliesShimmedDirectory)}`.");
+        }
     }
 
     private class CacheInvalidatedException : Exception
@@ -116,16 +212,22 @@ internal class ShimCacheManifest
         Logger.Main.Log(text);
     }
 
-    private string PatchAndSave(string originalPath)
+    internal static DefaultAssemblyResolver CreateResolver(AssemblyDirectoryLayout directoryLayout)
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
-        using var resolver = _platform.DirectoryLayout.CreateReadOnlyResolver();
+        var resolver = directoryLayout.CreateReadOnlyResolver();
         // writing can resolve a referenced type (an enum-typed parameter default, for one), and a mod may reference
         // another mod: fall back to the DLLs in the folders of the assemblies loaded so far (dependencies load first)
         resolver.ResolveFailure += (_, reference) =>
             AssemblyOriginalPathTracker.TryGetLocation(reference.Name, out var location)
                 ? AssemblyDefinition.ReadAssembly(location, new ReaderParameters { AssemblyResolver = resolver })
                 : null;
+        return resolver;
+    }
+
+    private string PatchAndSave(string originalPath)
+    {
+        using var resolver = CreateResolver(_platform.DirectoryLayout);
         using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
         // access grants go to mod assemblies only: never the game's own (Managed, AssembliesInjected) nor ModTek's,
         // which is built with IgnoresAccessChecksTo

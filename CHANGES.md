@@ -16,6 +16,16 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.19-UCU
+
+For users:
+- Updated [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) to v0.5.0, replacing native file-open redirects on Unity 7 CoreCLR with `[AssemblyPaths]` `7000.override` probing (`AssembliesShimmed`, `AssembliesInjected`, `AssembliesOverride`, `lib/coreclr10`, `lib`).
+- Pruned stale or orphaned DLLs from `Mods/.modtek/AssembliesShimmed/` on warm startup so CoreCLR `APP_PATHS` probing cannot resolve outdated shimmed mod assemblies.
+
+For modders:
+- Removed the obsolete `BH_ASSEMBLY_SEARCH_PATHS` lookup from `AssemblyDirectoryLayout`.
+- Wired `AssemblyDirectoryLayout` Cecil resolvers into byte-array shimming and the CoreCLR inlining prescanner for CoreLib-only TPA environments.
+
 ## 5.0.18-UCU
 
 For users:

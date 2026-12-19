@@ -15,6 +15,7 @@ namespace ModTek.Preloader.Harmony12X;
  */
 internal class DynamicShimInjector
 {
+    private readonly IPreloaderPlatform _platform;
     private readonly ShimCacheManifest cache;
     private readonly bool addIgnoresAccessChecks;
 
@@ -26,6 +27,7 @@ internal class DynamicShimInjector
 
     private DynamicShimInjector(IPreloaderPlatform platform)
     {
+        _platform = platform;
         Logger.Main.Log("Setting up HarmonyX interoperability");
         addIgnoresAccessChecks = platform.EnforcesAccessChecks;
 
@@ -108,7 +110,8 @@ internal class DynamicShimInjector
         // TODO implement caching if needed
         // probably a checksum -> (no shimming necessary || path to shimmed assembly)
         using var stream = new MemoryStream(rawAssembly, false);
-        using var definition = AssemblyDefinition.ReadAssembly(stream);
+        using var resolver = ShimCacheManifest.CreateResolver(_platform.DirectoryLayout);
+        using var definition = AssemblyDefinition.ReadAssembly(stream, new ReaderParameters { AssemblyResolver = resolver });
         var name = definition.Name.Name;
         if (name.StartsWith("DMDASM.") || name == "MonoMod.Utils.GetManagedSizeHelper")
         {

@@ -43,7 +43,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
         UnityCoreModuleRewriter.EnsureRewritten();
         InstallSharedGenericDetours();
         CoreClrShimPatches.Register(shimInjector);
-        CoreClrInliningPrescanner.Setup();
+        CoreClrInliningPrescanner.Setup(DirectoryLayout);
         AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
     }
 
