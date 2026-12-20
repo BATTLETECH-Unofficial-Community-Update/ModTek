@@ -42,6 +42,15 @@ internal static class Injector
         "BattleTech.Data.DataManager/StringDataLoadRequest`1",
     ];
 
+    // The same for generic methods of classes that are not generic. Every caller must use one type argument: the body may use
+    // T, and on ARM64 the patched copy runs for all of them.
+    private static readonly (string Type, string Method)[] PATCHABLE_GENERIC_METHODS =
+    [
+        // MissionControl, on GameObject (the only type the game and known mods ask for): without it, prefabs whose bundle is
+        // not open yet are missing after loading a save made in a mission
+        ("BattleTech.Assetbundles.AssetBundleManager", "GetAssetFromBundle"),
+    ];
+
     public static void Inject(IAssemblyResolver resolver)
     {
         Console.WriteLine($"Injecting call to {MODTEK_INIT_TYPE}.{MODTEK_INIT_METHOD} from {GAME_HOOK_TYPE}.{GAME_HOOK_METHOD}");
@@ -70,6 +79,17 @@ internal static class Injector
             {
                 method.ImplAttributes |= MethodImplAttributes.NoInlining | AggressiveOptimization;
             }
+        }
+        foreach (var (typeName, methodName) in PATCHABLE_GENERIC_METHODS)
+        {
+            var method = game.MainModule.GetType(typeName)?.Methods.SingleOrDefault(m => m.HasGenericParameters && m.Name == methodName);
+            if (method == null)
+            {
+                Console.WriteLine($"Generic method {typeName}.{methodName} not found; left as it is");
+                continue;
+            }
+            Console.WriteLine($"Keeping Harmony patches on {typeName}.{methodName}");
+            method.ImplAttributes |= MethodImplAttributes.NoInlining | AggressiveOptimization;
         }
     }
 

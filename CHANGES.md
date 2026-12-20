@@ -16,6 +16,12 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.20-UCU
+
+For users:
+- On Apple Silicon Macs, MissionControl's patch on `AssetBundleManager.GetAssetFromBundle` stays in effect. Once it was lost,
+  loading a save made in a mission on a city map left neon signs without their destruction effect.
+
 ## 5.0.19-UCU
 
 For users:
