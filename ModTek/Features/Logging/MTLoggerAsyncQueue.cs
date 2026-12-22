@@ -71,6 +71,7 @@ internal class MTLoggerAsyncQueue
     private volatile bool _isShutdown;
     private void LoggingLoop()
     {
+        _queue._readerThreadId = Thread.CurrentThread.ManagedThreadId;
         try
         {
             while (true)

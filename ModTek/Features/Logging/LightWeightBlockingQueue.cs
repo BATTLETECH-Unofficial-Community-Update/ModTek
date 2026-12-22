@@ -30,6 +30,10 @@ internal class LightWeightBlockingQueue
     private volatile int _nextWriteIndex;
     private volatile int _nextReadIndex;
 
+    // the reader is the only one freeing up space, so it can't wait for space itself
+    internal volatile int _readerThreadId;
+    private MTLoggerMessageDto _discarded; // only used by the reader thread
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Next(int index)
     {
@@ -112,6 +116,7 @@ internal class LightWeightBlockingQueue
                     else
                     {
                         // this branch hits about 0 times, since it is overwhelmingly single-threaded (main thread)
+                        continue;
                     }
                 }
                 else
@@ -119,6 +124,13 @@ internal class LightWeightBlockingQueue
                     // this branch hits 0 times if the queue never gets filled
                     // if it is full, any further optimizations would just wait for the slow I/O writer thread anyway
                 }
+            }
+
+            // the reader also logs (e.g. statistics), if it would wait here no thread could ever log again
+            if (Thread.CurrentThread.ManagedThreadId == _readerThreadId)
+            {
+                _discarded = default;
+                return ref _discarded;
             }
 
             Thread.SpinWait(4); // main thread should always try to dispatch asap, never wait that much!
