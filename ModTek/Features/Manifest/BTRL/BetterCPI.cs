@@ -7,7 +7,7 @@ namespace ModTek.Features.Manifest.BTRL;
 
 internal class BetterCPI
 {
-    private List<string> OwnedContentPacks = new();
+    private ContentPackIndex GamePackIndex;
     private Dictionary<string, string> BaseResourceMap = new();
     private readonly Dictionary<string, string> ModsResourceMap = new(); // resourceId, contentPackName
     private readonly Dictionary<string, string> ModsTypeMap = new(); // resourceId, resourceType
@@ -17,12 +17,13 @@ internal class BetterCPI
     internal void TryFinalizeDataLoad(ContentPackIndex packIndex, Dictionary<string, string> resourceMap)
     {
         BaseResourceMap = resourceMap;
-        OwnedContentPacks = packIndex.GetOwnedContentPacks();
+        GamePackIndex = packIndex;
         var AllContentPacksLoaded = packIndex.AllContentPacksLoaded();
         AllContentPacksOwned = AllContentPacksLoaded && packIndex.AreContactPacksOwned(packIndex.GetAllLoadedContentPackIds());
         if (AllContentPacksLoaded)
         {
-            Log.Main.Info?.LogIf(OwnedContentPacks.Count > 0, "Owned content packs: " + OwnedContentPacks.AsTextList());
+            var ownedContentPacks = packIndex.GetOwnedContentPacks();
+            Log.Main.Info?.LogIf(ownedContentPacks.Count > 0, "Owned content packs: " + ownedContentPacks.AsTextList());
         }
     }
 
@@ -47,20 +48,21 @@ internal class BetterCPI
         // make sure vanilla checks have precedence
         if (BaseResourceMap.TryGetValue(resourceId, out var brmContentPackName))
         {
-            if (!OwnedContentPacks.Contains(brmContentPackName))
-            {
-                return false;
-            }
+            return IsContentPackOwned(brmContentPackName);
         }
-        else if (ModsResourceMap.TryGetValue(resourceId, out var mrmContentPackName))
+
+        if (ModsResourceMap.TryGetValue(resourceId, out var mrmContentPackName))
         {
-            if (!OwnedContentPacks.Contains(mrmContentPackName))
-            {
-                return false;
-            }
+            return IsContentPackOwned(mrmContentPackName);
         }
 
         return true;
+    }
+
+    // asks the game each time: UCU lends a co-op guest the host's packs for the session, long after TryFinalizeDataLoad
+    private bool IsContentPackOwned(string contentPackName)
+    {
+        return GamePackIndex != null && GamePackIndex.IsContentPackOwned(contentPackName, strict: true);
     }
 
     internal void PatchMDD(ContentPackIndex packIndex)

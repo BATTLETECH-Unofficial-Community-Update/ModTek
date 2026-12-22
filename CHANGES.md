@@ -16,6 +16,12 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0.22-UCU
+
+For users:
+- A co-op guest now loads the units and items of DLC the host lends for the session. They were left out before, so a guest
+  without the host's DLC could get a different enemy unit than the host (BattleTech-UCU #144).
+
 ## 5.0.21-UCU
 
 For users:
