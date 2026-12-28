@@ -19,7 +19,7 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
   the BTUCU project. Runtime support and proper U7 support is currently only found
   in the BTUCU ModTek fork at https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek
 
-## Unreleased
+## 5.0.23-UCU
 
 For users:
 - Updated [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) to v0.6.0, replacing `[AssemblyPaths]` probing with empty `APP_PATHS`, an allowlisted CoreCLR TPA, and ModTek's centralized managed `AssemblyResolver`.
