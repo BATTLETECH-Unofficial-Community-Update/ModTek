@@ -1,19 +1,20 @@
-﻿using System;
+using System;
 using System.Reflection;
 using HarmonyLib;
-using ModTek.Preloader.Loader;
+using ModTek.Preloader.AssemblyResolution;
 
 namespace ModTek.Preloader.Harmony12X;
 
 internal static class Mono472ShimPatches
 {
-    internal static void Register(DynamicShimInjector shimInjector)
+    internal static void Register(AssemblyResolver resolver)
     {
-        ShimInjectorPatches.Register(
-            shimInjector,
+        ShimPatches.Register(
+            resolver,
             typeof(Assembly).GetProperty(nameof(Assembly.Location), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
             typeof(Assembly).GetProperty(nameof(Assembly.CodeBase), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
             typeof(AssemblyLoadFromPatch),
+            typeof(AssemblyLoadFilePatch),
             typeof(AssemblyLoadPatches)
         );
     }
@@ -31,7 +32,17 @@ internal static class Mono472ShimPatches
         [HarmonyPrefix]
         private static void LoadFrom_Prefix(ref string __0)
         {
-            ShimInjectorPatches.InjectPath(ref __0);
+            ShimPatches.InjectPath(ref __0);
+        }
+    }
+
+    private static class AssemblyLoadFilePatch
+    {
+        [HarmonyPatch(typeof(Assembly), nameof(Assembly.LoadFile), typeof(string))]
+        [HarmonyPrefix]
+        private static void LoadFile_Prefix(ref string path)
+        {
+            ShimPatches.InjectPath(ref path);
         }
     }
 
@@ -50,7 +61,7 @@ internal static class Mono472ShimPatches
         [HarmonyPrefix]
         private static void LoadAssemblyRaw_Prefix(ref byte[] rawAssembly)
         {
-            ShimInjectorPatches.InjectBytes(ref rawAssembly);
+            ShimPatches.InjectBytes(ref rawAssembly);
         }
     }
 }

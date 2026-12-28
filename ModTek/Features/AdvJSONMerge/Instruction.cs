@@ -102,7 +102,6 @@ internal class Instruction
         }
     }
 
-    // UCU ships Newtonsoft.Json 13.0.2 (JsonSelectSettings replaced bool errorWhenNoMatch from retail 10.0.3).
     private static readonly JsonSelectSettings NoErrorWhenNoMatch = new() { ErrorWhenNoMatch = false };
 
     private List<JToken> GetOrCreateJTokens(JToken root)

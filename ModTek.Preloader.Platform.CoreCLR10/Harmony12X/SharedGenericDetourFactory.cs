@@ -285,7 +285,7 @@ internal sealed class SharedGenericDetourFactory : IDetourFactory
 
     private static string Owners(MethodBase method)
     {
-        var info = Harmony.GetPatchInfo(method);
+        var info = HarmonyLib.Harmony.GetPatchInfo(method);
         if (info == null)
         {
             return "a MonoMod hook";

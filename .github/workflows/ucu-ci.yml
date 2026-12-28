@@ -1,0 +1,131 @@
+name: UCU CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  build:
+    if: github.repository == 'BATTLETECH-Unofficial-Community-Update/ModTek'
+    runs-on: ubuntu-latest
+    env:
+      BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH
+      U7_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-U7
+      DIST_DIR: ${{ github.workspace }}/dist
+    steps:
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11
+
+      - name: Prepare pinned managed references from NuGet feed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MANAGED_REFS_FEED_URL: ${{ vars.MANAGED_REFS_FEED_URL }}
+          MANAGED_REFS_PACKAGE: ${{ vars.MANAGED_REFS_PACKAGE }}
+        run: |
+          set -euo pipefail
+          pkg_name="${MANAGED_REFS_PACKAGE%@*}"
+          pkg_ver="${MANAGED_REFS_PACKAGE#*@}"
+          if [ -z "$pkg_name" ] || [ -z "$pkg_ver" ] || [ "$pkg_name" = "$MANAGED_REFS_PACKAGE" ]; then
+            echo "managed-refs-package must be formatted as <name>@<version> (got '$MANAGED_REFS_PACKAGE')" >&2
+            exit 1
+          fi
+          pkg_id="$(printf '%s' "$pkg_name" | tr '[:upper:]' '[:lower:]')"
+          cat > "$RUNNER_TEMP/NuGet.Config" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration><packageSources><clear />
+            <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            <add key="feed" value="${MANAGED_REFS_FEED_URL}" />
+          </packageSources></configuration>
+          EOF
+          export NuGetPackageSourceCredentials_feed="Username=${GITHUB_ACTOR};Password=${GITHUB_TOKEN}"
+          mkdir -p "$RUNNER_TEMP/managedrefs"
+          cat > "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" <<EOF
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+          <TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>
+          <PackageReference Include="${pkg_name}" Version="${pkg_ver}" />
+          </ItemGroup></Project>
+          EOF
+          dotnet restore "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" \
+            --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
+          refs="$HOME/.nuget/packages/${pkg_id}/${pkg_ver}"
+          mkdir -p "$BATTLETECH_DIR/BattleTech_Data/Managed" "$U7_BATTLETECH_DIR/Managed"
+          cp "$refs/references/retail/"*.dll "$BATTLETECH_DIR/BattleTech_Data/Managed/"
+          cp "$refs/ref/net10.0/"*.dll "$U7_BATTLETECH_DIR/Managed/"
+          echo "Staged managed references from ${pkg_name}@${pkg_ver}"
+          rm -f "$RUNNER_TEMP/NuGet.Config"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          path: ModTek
+          fetch-depth: 0 # tags for GitVersion
+          submodules: true
+
+      - name: Build and test Unity 7 package
+        working-directory: ModTek
+        run: |
+          set -euo pipefail
+          dotnet build ModTek.slnx --configuration Release \
+            -p:BattleTechGameDir="$BATTLETECH_DIR" \
+            -p:BattleTechU7GameDir="$U7_BATTLETECH_DIR" \
+            -p:U2018DeployEnabled=false \
+            -p:U7DeployEnabled=true
+
+          u7_lib="$U7_BATTLETECH_DIR/Mods/ModTek/lib"
+          u7_managed="$U7_BATTLETECH_DIR/Managed"
+
+          # CoreCLR regression test: a prefix in a nested type must get a loadable wrapper (v5.0.1-UCU did not).
+          dotnet run --project HarmonyXInterop/NestedWrapperTest --configuration Release -- "$u7_lib"
+          # Settings overrides: merges, restores, conflict order and skips of SettingsOverridesFeature.Apply.
+          dotnet run --project SettingsOverridesTest --configuration Release -- "$u7_lib" "$u7_managed"
+          # Database cache: failed resources are retried and changed files are noticed, in a timezone behind UTC.
+          TZ=America/Chicago dotnet run --project MDDBCacheTest --configuration Release -- "$u7_lib" "$u7_managed"
+          # Patches on shared generic code: kept through tiered compilation with the right type argument, or reported as lost.
+          dotnet run --project SharedGenericDetourTest --configuration Release -- "$u7_lib"
+          dotnet run --project SharedGenericDetourTest --configuration Release -- "$u7_lib" log
+          # MonoMod.Core allocator and SELinux writable-copy patches (BTUCU-Internal#70, MonoMod PR 357).
+          dotnet run --project MonoModCorePatchTest --configuration Release -- "$u7_lib"
+
+          mkdir -p "$DIST_DIR"
+          chmod 755 "$U7_BATTLETECH_DIR/run.sh"
+          chmod 644 "$U7_BATTLETECH_DIR"/winhttp.dll "$U7_BATTLETECH_DIR"/libbattlehinge.so "$U7_BATTLETECH_DIR"/libbattlehinge.dylib
+          find "$U7_BATTLETECH_DIR/Mods/ModTek/lib" -type f -name '*.dll' -exec chmod 644 {} +
+          rm -fr "$U7_BATTLETECH_DIR/Managed"
+          (cd "$U7_BATTLETECH_DIR" && 7z a -tzip -mx9 "$DIST_DIR/ModTek-Unity7.zip" -ir!.)
+
+      - name: Release Latest
+        if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+        working-directory: ModTek
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest --cleanup-tag || true
+          git tag -d latest || true
+          git push --delete origin refs/tags/latest || true
+          git tag latest
+          git push --force origin refs/tags/latest
+          sleep 15
+          gh release create latest "$DIST_DIR"/* \
+            --generate-notes \
+            --title "Latest (unstable)" \
+            --verify-tag \
+            --prerelease
+
+      - name: Release Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: ModTek
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "$GITHUB_REF_NAME" || true
+          gh release create "$GITHUB_REF_NAME" "$DIST_DIR"/* \
+            --generate-notes \
+            --notes $'> **Note**\n> **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.\n> Injectors must not be run manually, that is now done by the `ModTekPreloader` automatically during the games startup.\n\n`ModTek-Unity7.zip` targets Unity 7 (UCU). Unzip the contents into your game\'s location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.\nSee [Changes](https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek/blob/master/CHANGES.md) and [Readme](https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek/blob/master/README.md).' \
+            --verify-tag \
+            --latest

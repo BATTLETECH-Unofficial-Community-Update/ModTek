@@ -13,11 +13,10 @@ namespace ModTek.Preloader;
 //  2. Block-compressed textures (DXT1/5, BC4/5/7, crunched) must have sizes divisible by 4. Unity 2018 accepted any size,
 //     and mods create e.g. a 2x2 DXT5 texture before LoadImage. The rewrite demotes such textures to RGBA32 (BC6H is HDR and
 //     is left alone).
-// The rewritten copy goes to AssembliesShimmed\UnityEngine.CoreModule.dll. BattleHinge puts AssembliesShimmed ahead
-// of Managed\ on CoreCLR APP_PATHS (`7000.override`), so the runtime loads that file in place of
-// Managed\UnityEngine.CoreModule.dll if it exists when CoreModule first loads later in the preloader. It must
-// therefore be written right after ShimCacheManifest has (possibly) wiped or pruned that folder and before anything
-// loads a game assembly. A copy written any later is only used by the next start.
+// The rewritten copy goes to AssembliesShimmed\UnityEngine.CoreModule.dll. CoreClrPlatform preloads it into
+// AssemblyLoadContext.Default right after ShimCache has set up that folder and before anything loads a game
+// assembly (BattleHinge v0.6.0 sets APP_PATHS="" and strips non-BCL assemblies from TPA). Because the first
+// assembly of a name in the Default context wins, Unity and mods bind to this copy while Managed stays byte-stock.
 internal static class UnityCoreModuleRewriter
 {
     private const string FileName = "UnityEngine.CoreModule.dll";
@@ -26,7 +25,7 @@ internal static class UnityCoreModuleRewriter
     // TextureFormat values stored in 4x4 blocks: DXT1, DXT5, BC4, BC5, BC7, DXT1Crunched, DXT5Crunched.
     private static readonly int[] BlockFormats = [10, 12, 26, 27, 25, 28, 29];
 
-    internal static void EnsureRewritten()
+    internal static string EnsureRewritten()
     {
         try
         {
@@ -35,7 +34,7 @@ internal static class UnityCoreModuleRewriter
             if (!File.Exists(core) || !File.Exists(legacy))
             {
                 Logger.Main.Log($"CoreModule rewrite skipped: no {FileName} or UnityEngine.InputLegacyModule.dll in `{FileUtils.GetRelativePath(Paths.ManagedDirectory)}`.");
-                return;
+                return null;
             }
 
             // A new ModTek version invalidates the shim cache, which wipes the folder; a game update changes the source.
@@ -46,7 +45,7 @@ internal static class UnityCoreModuleRewriter
             if (File.Exists(cached) && File.Exists(stampFile) && File.ReadAllText(stampFile) == stamp)
             {
                 Logger.Main.Log($"CoreModule rewrite is up to date: `{FileUtils.GetRelativePath(cached)}`.");
-                return;
+                return cached;
             }
 
             using (var resolver = new DefaultAssemblyResolver())
@@ -59,7 +58,7 @@ internal static class UnityCoreModuleRewriter
                 var textures = AllowAnyCompressedSize(module);
                 if (!forwarded && !textures)
                 {
-                    return;
+                    return null;
                 }
                 Directory.CreateDirectory(Paths.AssembliesShimmedDirectory);
                 module.Write(cached + ".tmp");
@@ -68,10 +67,12 @@ internal static class UnityCoreModuleRewriter
             File.Move(cached + ".tmp", cached);
             File.WriteAllText(stampFile, stamp);
             Logger.Main.Log($"CoreModule rewritten to `{FileUtils.GetRelativePath(cached)}`.");
+            return cached;
         }
         catch (Exception e)
         {
             Logger.Main.Log($"CoreModule rewrite failed, mods touching UnityEngine.Input or small compressed textures will break: {e}");
+            return null;
         }
     }
 
