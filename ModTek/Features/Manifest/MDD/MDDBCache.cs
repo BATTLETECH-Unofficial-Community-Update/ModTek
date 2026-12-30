@@ -30,7 +30,6 @@ internal class MDDBCache
     private static string MDDBPath => FilePaths.MDDBPath;
     private static string ModMDDBPath => FilePaths.ModMDDBPath;
 
-    // Note: field/property/method names (`hasChanges`, `CachedItems`, `CacheUpdate`) are accessed by reflection in MDDBCacheTest.
     private CacheDB CachedItems { get; }
     internal static bool SaveMDDB;
 
@@ -40,10 +39,7 @@ internal class MDDBCache
         if (!hasChanges) // remove existing cache on first invalidation
         {
             hasChanges = true;
-            if (!string.IsNullOrEmpty(PersistentFilePath))
-            {
-                File.Delete(PersistentFilePath);
-            }
+            File.Delete(PersistentFilePath);
         }
     }
 
@@ -159,24 +155,18 @@ internal class MDDBCache
             return;
         }
 
-        var indexed = false;
         sw.Start();
         try
         {
             Log.Main.Info?.Log($"MDDBCache: Indexing {entry.ToShortString()}");
             MDDBIndexer.InstantiateResourceAndUpdateMDDB(entry, json);
-            indexed = true;
+            if (!entry.IsVanillaOrDlc())
+            {
+                SetHasChangedAndRemoveIndex();
+                CachedItems[key] = FileVersionTuple.From(entry);
+            }
         }
         catch (Exception e)
-        {
-            // keep it out of the cache, so indexing is tried again on the next start,
-            // e.g. a contract fails as long as the mod adding its contract type doesn't load
-            CachedItems.Remove(key);
-            Log.Main.Info?.Log($"MDDBCache: Exception when indexing {entry.ToShortString()}", e);
-        }
-        sw.Stop();
-        Log.Main.Info?.LogIfSlow(sw, "InstantiateResourceAndUpdateMDDB", 10000); // every 10s log total and reset
-        if (!indexed)
         {
             // keep it out of the cache, so indexing is tried again on the next start,
             // e.g. a contract fails as long as the mod adding its contract type doesn't load
@@ -184,12 +174,10 @@ internal class MDDBCache
             {
                 SetHasChangedAndRemoveIndex();
             }
+            Log.Main.Info?.Log($"MDDBCache: Exception when indexing {entry.ToShortString()}", e);
         }
-        else if (!entry.IsVanillaOrDlc())
-        {
-            SetHasChangedAndRemoveIndex();
-            CachedItems[key] = FileVersionTuple.From(entry);
-        }
+        sw.Stop();
+        Log.Main.Info?.LogIfSlow(sw, "InstantiateResourceAndUpdateMDDB", 10000); // every 10s log total and reset
     }
 
     private readonly HashSet<CacheKey> IgnoredItems = new();
