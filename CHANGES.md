@@ -19,7 +19,7 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
   the BTUCU project. Runtime support and proper U7 support is currently only found
   in the BTUCU ModTek fork at https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek
 
-## Unreleased
+## 5.0.24-UCU
 
 For users:
 - BTSimpleMechAssembly follows the assembly rules in chassis files again: excluded variants, `PrefabID` groups and
