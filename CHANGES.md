@@ -17,11 +17,12 @@ Remarks:
   Runtime support and proper U7 support is currently only found in
   the BTUCU ModTek fork at https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek
 
-## Unreleased
+## 5.0.25-UCU
 
 For users:
 - perf: Faster startup with large mod packs. Merges, definitions and mod assemblies are prepared in parallel, and a start without
   changes no longer rewrites the database.
+- The first start after this update rebuilds the database once.
 
 For modders:
 - feat: Merged upstream ModTek 5: [Shimmers](doc/SHIMMERS.md) and `ModTekPatchGuardInjector`.
