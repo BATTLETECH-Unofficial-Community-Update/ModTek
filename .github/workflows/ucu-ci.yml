@@ -91,6 +91,8 @@ jobs:
           dotnet run --project SharedGenericDetourTest --configuration Release -- "$u7_lib" log
           # MonoMod.Core allocator and SELinux writable-copy patches (BTUCU-Internal#70, MonoMod PR 357).
           dotnet run --project MonoModCorePatchTest --configuration Release -- "$u7_lib"
+          # A mod call to AppDomain.DefineDynamicAssembly, which .NET 10 lacks, is retargeted (BattleTech-UCU#205).
+          dotnet run --project DefineDynamicAssemblyTest --configuration Release -- "$u7_lib"
 
           mkdir -p "$DIST_DIR"
           chmod 755 "$U7_BATTLETECH_DIR/run.sh"

@@ -51,9 +51,9 @@ internal class ShimmedAssemblyCache
         _shimService = shimService;
         _resolver = resolver;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
-        // metadata rewrites (AnyCPU retargeting / <Module>-nested types), known mod bug fixes, and embedded
+        // metadata rewrites (AnyCPU retargeting / <Module>-nested types / DefineDynamicAssembly), known mod bug fixes, and embedded
         // shimmed-location attribute
-        manifestHeader = "shim-v9 " + InjectionManifest.GetActualManifestContent();
+        manifestHeader = "shim-v10 " + InjectionManifest.GetActualManifestContent();
         Load();
     }
 
