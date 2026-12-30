@@ -38,7 +38,7 @@ permissions:
 
 jobs:
   mod-builder:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     env:
       # dirs
       BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH
