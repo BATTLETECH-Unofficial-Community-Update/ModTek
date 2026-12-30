@@ -49,20 +49,20 @@ internal class MDDBCache
 
     internal MDDBCache()
     {
-        // change the version to have every install rebuild its database once
-        // v2: up to 5.0.17-UCU, resources that failed to index were cached as if they had been indexed
-        // v3: tracks CustomTag, CustomTagSet, and DataAddendum inputs so warm boots skip re-writing MDDB and addendum edits reindex cleanly
-        PersistentFilePath = Path.Combine(PersistentDirPath, "database_cache_v3.json");
+        PersistentFilePath = Path.Combine(PersistentDirPath, "database_cache.json");
 
         if (File.Exists(PersistentFilePath) && File.Exists(ModMDDBPath))
         {
             try
             {
-                CachedItems = ModTekCacheStorage.ReadFrom<List<CacheKeyValue>>(PersistentFilePath)
-                    .ToDictionary(kv => kv.Key, kv => kv.Value);
-                EnsureModdedDatabaseLoaded(forceReload: false);
-                Log.Main.Info?.Log("MDDBCache: Loaded.");
-                return;
+                var cacheFile = ModTekCacheStorage.ReadFrom<MDDBCacheFile>(PersistentFilePath);
+                if (cacheFile.Version == MDDBCacheFile.CurrentVersion)
+                {
+                    CachedItems = cacheFile.Items.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    EnsureModdedDatabaseLoaded(forceReload: false);
+                    Log.Main.Info?.Log("MDDBCache: Loaded.");
+                    return;
+                }
             }
             catch (Exception e)
             {
@@ -123,7 +123,7 @@ internal class MDDBCache
 
             if (hasChanges)
             {
-                ModTekCacheStorage.WriteTo(CachedItems.ToList(), PersistentFilePath);
+                ModTekCacheStorage.WriteTo(new MDDBCacheFile { Items = CachedItems.ToList() }, PersistentFilePath);
                 Log.Main.Info?.Log($"MDDBCache: Saved to {PersistentFilePath}.");
                 hasChanges = false;
             }
@@ -169,6 +169,9 @@ internal class MDDBCache
         }
         catch (Exception e)
         {
+            // keep it out of the cache, so indexing is tried again on the next start,
+            // e.g. a contract fails as long as the mod adding its contract type doesn't load
+            CachedItems.Remove(key);
             Log.Main.Info?.Log($"MDDBCache: Exception when indexing {entry.ToShortString()}", e);
         }
         sw.Stop();

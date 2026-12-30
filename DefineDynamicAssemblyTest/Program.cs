@@ -15,7 +15,7 @@ public static class Program
     private static MethodInfo s_patch;
     private static int s_fails;
 
-    // args: <lib folder with the built ModTek.Preloader.dll> [mod.dll ...]
+    // args: <lib folder of the built ModTek, next to Shimmers> [mod.dll ...]
     public static int Main(string[] args)
     {
         var lib = Path.GetFullPath(args[0]);
@@ -24,8 +24,8 @@ public static class Program
             var p = Path.Combine(lib, name.Name + ".dll");
             return File.Exists(p) ? ctx.LoadFromAssemblyPath(p) : null;
         };
-        s_patch = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(lib, "ModTek.Preloader.dll"))
-            .GetType("ModTek.Preloader.Harmony12X.CoreClrCompatRewriter", true)
+        s_patch = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(lib, "..", "Shimmers", "ModTek.Preloader.Platform.CoreCLR10.CompatShimmer.dll"))
+            .GetType("ModTek.Preloader.Platform.CoreCLR10.CompatShimmer.CoreClrCompatRewriter", true)
             .GetMethod("Patch", BindingFlags.Static | BindingFlags.NonPublic);
         Run(args.Skip(1).ToArray());
         Console.WriteLine(s_fails == 0 ? "ALL PASS" : s_fails + " FAILED");

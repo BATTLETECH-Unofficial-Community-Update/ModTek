@@ -39,7 +39,8 @@ ModTek finds UCU's YAML reader (`HBS.Util.UcuYaml`) in the game's own assembly. 
 
 - [Writing ModTek DLL mods](doc/MOD_DLL.md)
 - [Development Guide](doc/DEVELOPMENT_GUIDE.md)
-- [Preloader and Injectors](doc/PRELOADER.md)
+- [Injectors](doc/INJECTORS.md)
+- [Shimmers](doc/SHIMMERS.md)
 - [Logging with ModTek](doc/LOGGING.md)
 - [HarmonyX Support](doc/HARMONY12X.md)
 

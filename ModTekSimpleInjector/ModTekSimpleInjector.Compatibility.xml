@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Mono-era mods set these static readonly fields with FieldInfo.SetValue. Mono allows that; CoreCLR throws FieldAccessException,
+which CustomAmmoCategories does not catch in its Init.
+-->
+<ModTekSimpleInjector>
+  <ModifyField InAssembly="Assembly-CSharp" ToType="BattleTech.Rendering.FootstepManager" Name="maxDecals" Writable="true"
+    Comment="CustomAmmoCategories, ScorchedEarth" />
+  <ModifyField InAssembly="Assembly-CSharp" ToType="WwiseDefinitions" Name="PERSISTENT_BANK_IDS" Writable="true"
+    Comment="CustomVoices, CommanderPortraitLoader" />
+</ModTekSimpleInjector>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Patches OnLoadedWithText for WeaponDef only, to see the text of every definition of every type. Without the guard,
+ammunition loaded later gets no custom section or generic ammo box. OnLoadedWithText does not use T.
+-->
+<ModTekPatchGuardInjector>
+  <GuardMember InAssembly="Assembly-CSharp" ToType="BattleTech.Data.DataManager/StringDataLoadRequest`1" Comment="CustomAmmoCategories" />
+</ModTekPatchGuardInjector>

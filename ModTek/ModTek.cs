@@ -122,8 +122,6 @@ public static partial class ModTek
             return;
         }
 
-        ModDefExLoading.Setup();
-
         {
             using var probeConnection = new Mono.Data.Sqlite.SqliteConnection("URI=file::memory:");
             probeConnection.Open();

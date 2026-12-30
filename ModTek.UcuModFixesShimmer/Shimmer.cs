@@ -1,14 +1,14 @@
+using System;
 using System.Linq;
-using ModTek.Preloader.Loader;
 using Mono.Cecil;
 
-namespace ModTek.Preloader.Harmony12X;
+namespace ModTek.UcuModFixesShimmer;
 
 // Fixes for bugs in widely installed mods that their players can't fix themselves. Keep each one narrow: match the exact
 // assembly, member and wrong value, so that a corrected build of the mod is left alone.
-internal static class ModBugFixes
+public static class Shimmer
 {
-    internal static bool Patch(AssemblyDefinition assembly)
+    public static bool Shim(AssemblyDefinition assembly)
     {
         return RenameAimBuildingDamageParameter(assembly);
     }
@@ -33,7 +33,7 @@ internal static class ModBugFixes
         }
 
         parameter.Name = "totalDamage";
-        Logger.Main.Log($"Assembly {assembly.Name.Name} renamed the RecordBuildingDamage parameter totalArmorDamage to totalDamage.");
+        Console.WriteLine($"Assembly {assembly.Name.Name} renamed the RecordBuildingDamage parameter totalArmorDamage to totalDamage.");
         return true;
     }
 }

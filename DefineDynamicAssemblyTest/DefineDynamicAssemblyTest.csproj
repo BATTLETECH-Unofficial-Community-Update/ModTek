@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Runs on CoreCLR: drives CoreClrCompatRewriter.Patch of the built ModTek.Preloader.dll.
+  <!-- Runs on CoreCLR: drives CoreClrCompatRewriter.Patch of the built CompatShimmer.
        Not part of ModTek.slnx; CI runs it after the u7 build (see ucu-ci.yml). Arguments: the lib folder, then any mod DLLs to check too. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

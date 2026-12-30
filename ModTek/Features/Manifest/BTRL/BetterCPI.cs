@@ -18,9 +18,9 @@ internal class BetterCPI
     {
         BaseResourceMap = resourceMap;
         GamePackIndex = packIndex;
-        var AllContentPacksLoaded = packIndex.AllContentPacksLoaded();
-        AllContentPacksOwned = AllContentPacksLoaded && packIndex.AreContactPacksOwned(packIndex.GetAllLoadedContentPackIds());
-        if (AllContentPacksLoaded)
+        var allContentPacksLoaded = packIndex.AllContentPacksLoaded();
+        AllContentPacksOwned = allContentPacksLoaded && packIndex.AreContactPacksOwned(packIndex.GetAllLoadedContentPackIds());
+        if (allContentPacksLoaded)
         {
             var ownedContentPacks = packIndex.GetOwnedContentPacks();
             Log.Main.Info?.LogIf(ownedContentPacks.Count > 0, "Owned content packs: " + ownedContentPacks.AsTextList());
@@ -59,7 +59,7 @@ internal class BetterCPI
         return true;
     }
 
-    // asks the game each time: UCU lends a co-op guest the host's packs for the session, long after TryFinalizeDataLoad
+    // dynamically check if the content pack is still owned or not (allows changing it while the game runs)
     private bool IsContentPackOwned(string contentPackName)
     {
         return GamePackIndex != null && GamePackIndex.IsContentPackOwned(contentPackName, strict: true);

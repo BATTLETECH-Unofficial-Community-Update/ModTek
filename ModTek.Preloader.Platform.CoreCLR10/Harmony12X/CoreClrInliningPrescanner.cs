@@ -8,7 +8,7 @@ using HarmonyLib;
 using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
-using ModTek.Preloader.Loader;
+using ModTek.Preloader.AssemblyResolution;
 using Mono.Cecil;
 using MonoMod.Core.Platforms;
 
@@ -55,7 +55,7 @@ internal static class CoreClrInliningPrescanner
         var scannedAssemblies = 0;
         var specCount = 0;
 
-        using (var resolver = ShimmedAssemblyCache.CreateReadOnlyResolver())
+        using (var resolver = AssemblyResolver.CreateReadOnlyMonoCecilResolver())
         {
             string currentModDirectory = null;
             resolver.ResolveFailure += (_, reference) =>
@@ -362,7 +362,12 @@ internal static class CoreClrInliningPrescanner
                 return new TypeSpec
                 {
                     FullName = typeRef.FullName.Replace('/', '+'),
-                    AssemblyName = (typeRef.Scope as AssemblyNameReference)?.Name
+                    AssemblyName = typeRef.Scope switch
+                    {
+                        AssemblyNameReference assemblyReference => assemblyReference.Name,
+                        ModuleDefinition module => module.Assembly?.Name?.Name,
+                        _ => null
+                    }
                 };
         }
     }

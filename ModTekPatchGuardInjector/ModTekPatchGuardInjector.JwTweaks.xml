@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+JwTweaks and others patch these for GameInstanceSave, the only type the game saves this way. Without the guard, saves
+written later in a session mix the old and new formats and cannot be read back.
+-->
+<ModTekPatchGuardInjector>
+  <GuardMember InAssembly="Assembly-CSharp" ToType="BattleTech.Save.Core.SaveBlock`1" Comment="JwTweaks" />
+  <GuardMember InAssembly="Assembly-CSharp" ToType="BattleTech.Save.Core.MultiReadSaveBlock`1" Comment="JwTweaks" />
+</ModTekPatchGuardInjector>

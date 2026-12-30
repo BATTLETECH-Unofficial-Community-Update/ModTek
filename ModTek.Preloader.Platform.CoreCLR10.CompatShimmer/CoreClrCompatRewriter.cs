@@ -1,9 +1,9 @@
+using System;
 using System.Linq;
-using ModTek.Preloader.Loader;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
-namespace ModTek.Preloader.Harmony12X;
+namespace ModTek.Preloader.Platform.CoreCLR10.CompatShimmer;
 
 // Mono accepts three things in a mod that CoreCLR rejects, the first two on load, the third when the method is compiled:
 //  1. Pure-IL assemblies compiled for one CPU: PlatformTarget=x86 (CorFlags ILOnly | Required32Bit) fails on any 64-bit
@@ -35,7 +35,7 @@ internal static class CoreClrCompatRewriter
             return false;
         }
 
-        Logger.Main.Log($"Assembly {assembly.Name.Name} retargeted from {module.Architecture} ({module.Attributes}) to AnyCPU.");
+        Console.WriteLine($"Assembly {assembly.Name.Name} retargeted from {module.Architecture} ({module.Attributes}) to AnyCPU.");
         module.Architecture = TargetArchitecture.I386;
         module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit);
         return true;
@@ -60,7 +60,7 @@ internal static class CoreClrCompatRewriter
             module.Types.Add(type);
         }
 
-        Logger.Main.Log($"Assembly {assembly.Name.Name} promoted {nested.Count} type(s) nested under <Module> to top-level.");
+        Console.WriteLine($"Assembly {assembly.Name.Name} promoted {nested.Count} type(s) nested under <Module> to top-level.");
         return true;
     }
 
@@ -98,7 +98,7 @@ internal static class CoreClrCompatRewriter
         }
 
         module.Types.Add(helper.DeclaringType);
-        Logger.Main.Log($"Assembly {assembly.Name.Name} had {count} call(s) to AppDomain.DefineDynamicAssembly retargeted to AssemblyBuilder.");
+        Console.WriteLine($"Assembly {assembly.Name.Name} had {count} call(s) to AppDomain.DefineDynamicAssembly retargeted to AssemblyBuilder.");
         return true;
     }
 

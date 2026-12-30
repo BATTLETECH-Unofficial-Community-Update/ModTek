@@ -1,88 +1,87 @@
 using System;
 using System.IO;
-using ModTek.Common.Globals;
-using ModTek.Common.Utils;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
-namespace ModTek.Preloader;
+namespace ModTek.Preloader.Platform.CoreCLR10.CompatShimmer;
 
-// Unity 7 changed UnityEngine.CoreModule in two ways that break mods built against Unity 2018:
+// Unity 6/7 changed UnityEngine.CoreModule in two ways that break mods built against Unity 2018:
 //  1. UnityEngine.Input moved to UnityEngine.InputLegacyModule with no type forwarder left behind, so any mod method that
 //     touches Input throws TypeLoadException when it is compiled. The rewrite adds the forwarder.
 //  2. Block-compressed textures (DXT1/5, BC4/5/7, crunched) must have sizes divisible by 4. Unity 2018 accepted any size,
 //     and mods create e.g. a 2x2 DXT5 texture before LoadImage. The rewrite demotes such textures to RGBA32 (BC6H is HDR and
 //     is left alone).
-// The rewritten copy goes to AssembliesShimmed\UnityEngine.CoreModule.dll. CoreClrPlatform preloads it into
-// AssemblyLoadContext.Default right after ShimCache has set up that folder and before anything loads a game
-// assembly (BattleHinge v0.6.0 sets APP_PATHS="" and strips non-BCL assemblies from TPA). Because the first
-// assembly of a name in the Default context wins, Unity and mods bind to this copy while Managed stays byte-stock.
 internal static class UnityCoreModuleRewriter
 {
-    private const string FileName = "UnityEngine.CoreModule.dll";
+    internal const string AssemblyName = "UnityEngine.CoreModule";
+    private const string InputLegacyAssemblyFileName = "UnityEngine.InputLegacyModule.dll";
     private const string BlockSafeFormat = "PortBlockSafeFormat";
 
     // TextureFormat values stored in 4x4 blocks: DXT1, DXT5, BC4, BC5, BC7, DXT1Crunched, DXT5Crunched.
     private static readonly int[] BlockFormats = [10, 12, 26, 27, 25, 28, 29];
 
-    internal static string EnsureRewritten()
+    internal static bool Patch(AssemblyDefinition assembly)
     {
         try
         {
-            var core = Path.Combine(Paths.ManagedDirectory, FileName);
-            var legacy = Path.Combine(Paths.ManagedDirectory, "UnityEngine.InputLegacyModule.dll");
-            if (!File.Exists(core) || !File.Exists(legacy))
+            var module = assembly.MainModule;
+            var target = ReadInputLegacyAssemblyName(assembly);
+            if (target == null)
             {
-                Logger.Main.Log($"CoreModule rewrite skipped: no {FileName} or UnityEngine.InputLegacyModule.dll in `{FileUtils.GetRelativePath(Paths.ManagedDirectory)}`.");
-                return null;
+                Console.WriteLine($"CoreModule rewrite skipped: no {InputLegacyAssemblyFileName} found for `{assembly.Name.Name}`.");
+                return false;
             }
 
-            // A new ModTek version invalidates the shim cache, which wipes the folder; a game update changes the source.
-            var cached = Path.Combine(Paths.AssembliesShimmedDirectory, FileName);
-            var stampFile = cached + ".source";
-            var source = new FileInfo(core);
-            var stamp = $"{source.Length}|{source.LastWriteTimeUtc.Ticks}";
-            if (File.Exists(cached) && File.Exists(stampFile) && File.ReadAllText(stampFile) == stamp)
-            {
-                Logger.Main.Log($"CoreModule rewrite is up to date: `{FileUtils.GetRelativePath(cached)}`.");
-                return cached;
-            }
-
-            using (var resolver = new DefaultAssemblyResolver())
-            {
-                resolver.AddSearchDirectory(Paths.ManagedDirectory);
-                var readerParameters = new ReaderParameters { AssemblyResolver = resolver };
-                using var input = ModuleDefinition.ReadModule(legacy, readerParameters);
-                using var module = ModuleDefinition.ReadModule(core, readerParameters);
-                var forwarded = ForwardInput(module, input);
-                var textures = AllowAnyCompressedSize(module);
-                if (!forwarded && !textures)
-                {
-                    return null;
-                }
-                Directory.CreateDirectory(Paths.AssembliesShimmedDirectory);
-                module.Write(cached + ".tmp");
-            }
-            File.Delete(cached);
-            File.Move(cached + ".tmp", cached);
-            File.WriteAllText(stampFile, stamp);
-            Logger.Main.Log($"CoreModule rewritten to `{FileUtils.GetRelativePath(cached)}`.");
-            return cached;
+            var forwarded = ForwardInput(module, target);
+            var textures = AllowAnyCompressedSize(module);
+            return forwarded || textures;
         }
         catch (Exception e)
         {
-            Logger.Main.Log($"CoreModule rewrite failed, mods touching UnityEngine.Input or small compressed textures will break: {e}");
-            return null;
+            Console.WriteLine($"CoreModule rewrite failed: {e}");
+            return false;
         }
     }
 
-    private static bool ForwardInput(ModuleDefinition module, ModuleDefinition input)
+    private static AssemblyNameReference ReadInputLegacyAssemblyName(AssemblyDefinition assembly)
+    {
+        var corePath = assembly.MainModule.FileName;
+        var legacyPath = string.IsNullOrEmpty(corePath)
+            ? null
+            : Path.Combine(Path.GetDirectoryName(corePath), InputLegacyAssemblyFileName);
+        if (legacyPath == null || !File.Exists(legacyPath))
+        {
+            legacyPath = null;
+            if (assembly.MainModule.AssemblyResolver is DefaultAssemblyResolver resolver)
+            {
+                foreach (var directory in resolver.GetSearchDirectories())
+                {
+                    var candidate = Path.Combine(directory, InputLegacyAssemblyFileName);
+                    if (File.Exists(candidate))
+                    {
+                        legacyPath = candidate;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (legacyPath == null)
+        {
+            return null;
+        }
+
+        using var legacy = AssemblyDefinition.ReadAssembly(legacyPath, new ReaderParameters { ReadingMode = ReadingMode.Deferred });
+        return new AssemblyNameReference(legacy.Name.Name, legacy.Name.Version);
+    }
+
+    private static bool ForwardInput(ModuleDefinition module, AssemblyNameReference target)
     {
         foreach (var type in module.Types)
         {
             if (type.FullName == "UnityEngine.Input")
             {
-                Logger.Main.Log("\tUnityEngine.Input forwarder not needed: CoreModule defines Input.");
+                Console.WriteLine("\tUnityEngine.Input forwarder not needed: CoreModule defines Input.");
                 return false;
             }
         }
@@ -90,14 +89,13 @@ internal static class UnityCoreModuleRewriter
         {
             if (type.FullName == "UnityEngine.Input")
             {
-                Logger.Main.Log("\tUnityEngine.Input forwarder already present.");
+                Console.WriteLine("\tUnityEngine.Input forwarder already present.");
                 return false;
             }
         }
-        var target = new AssemblyNameReference(input.Assembly.Name.Name, input.Assembly.Name.Version);
         module.AssemblyReferences.Add(target);
         module.ExportedTypes.Add(new ExportedType("UnityEngine", "Input", module, target) { Attributes = TypeAttributes.Forwarder });
-        Logger.Main.Log($"\tAdded type forwarder UnityEngine.Input -> {target.Name}.");
+        Console.WriteLine($"\tAdded type forwarder UnityEngine.Input -> {target.Name}.");
         return true;
     }
 
@@ -106,14 +104,14 @@ internal static class UnityCoreModuleRewriter
         var texture2D = module.GetType("UnityEngine.Texture2D");
         if (texture2D == null)
         {
-            Logger.Main.Log("\tTexture size fix skipped: no UnityEngine.Texture2D.");
+            Console.WriteLine("\tTexture size fix skipped: no UnityEngine.Texture2D.");
             return false;
         }
         foreach (var method in texture2D.Methods)
         {
             if (method.Name == BlockSafeFormat)
             {
-                Logger.Main.Log("\tTexture size fix already present.");
+                Console.WriteLine("\tTexture size fix already present.");
                 return false;
             }
         }
@@ -147,7 +145,7 @@ internal static class UnityCoreModuleRewriter
         }
         if (found != 1)
         {
-            Logger.Main.Log($"\tTexture size fix skipped: found {found} matching Texture2D constructors, expected 1.");
+            Console.WriteLine($"\tTexture size fix skipped: found {found} matching Texture2D constructors, expected 1.");
             return false;
         }
 
@@ -186,7 +184,7 @@ internal static class UnityCoreModuleRewriter
         body.InsertBefore(first, body.Create(OpCodes.Ldarg, ctor.Parameters[2]));
         body.InsertBefore(first, body.Create(OpCodes.Call, helper));
         body.InsertBefore(first, body.Create(OpCodes.Starg, ctor.Parameters[2]));
-        Logger.Main.Log($"\tAdded the block-compressed texture size fix to {ctor.FullName}.");
+        Console.WriteLine($"\tAdded the block-compressed texture size fix to {ctor.FullName}.");
         return true;
     }
 }

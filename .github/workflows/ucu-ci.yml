@@ -97,7 +97,7 @@ jobs:
           mkdir -p "$DIST_DIR"
           chmod 755 "$U7_BATTLETECH_DIR/run.sh"
           chmod 644 "$U7_BATTLETECH_DIR"/winhttp.dll "$U7_BATTLETECH_DIR"/libbattlehinge.so "$U7_BATTLETECH_DIR"/libbattlehinge.dylib
-          find "$U7_BATTLETECH_DIR/Mods/ModTek/lib" -type f -name '*.dll' -exec chmod 644 {} +
+          find "$U7_BATTLETECH_DIR/Mods/ModTek" -type f -name '*.dll' -exec chmod 644 {} +
           rm -fr "$U7_BATTLETECH_DIR/Managed"
           (cd "$U7_BATTLETECH_DIR" && 7z a -tzip -mx9 "$DIST_DIR/ModTek-Unity7.zip" -ir!.)
 

@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using ModTek.Preloader.AssemblyResolution;
 using ModTek.Preloader.Harmony12X;
@@ -57,8 +58,6 @@ internal class CoreClrPlatform : IPreloaderPlatform
         );
     }
 
-    public bool RequiresCoreClrModRewrites => true;
-
     public AssemblyResolver Resolver => _resolver;
 
     public void RunInjectors()
@@ -68,11 +67,12 @@ internal class CoreClrPlatform : IPreloaderPlatform
 
     public void RegisterShimPatches()
     {
-        // first thing after the shim cache (and its folder) is set up, before any game assembly loads
-        var coreModulePath = UnityCoreModuleRewriter.EnsureRewritten();
-        if (coreModulePath != null)
+        // first thing after the shimmers are set up, before any game assembly loads: the first CoreModule loaded wins, and
+        // this one is shimmed (see UnityCoreModuleRewriter)
+        var coreModulePath = Path.Combine(Paths.ManagedDirectory, "UnityEngine.CoreModule.dll");
+        if (File.Exists(coreModulePath))
         {
-            LoadIntoDefaultContext(coreModulePath, applyShim: false);
+            LoadIntoDefaultContext(coreModulePath);
         }
         InstallSharedGenericDetours();
         CoreClrShimPatches.Register(_resolver);
@@ -105,9 +105,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
         {
             file = Path.GetFullPath(file);
         }
-        var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
-        _resolver.RegisterPreloaded(assembly);
-        return assembly;
+        return AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
     }
 
     public bool ShouldTrackAssembly(Assembly assembly)

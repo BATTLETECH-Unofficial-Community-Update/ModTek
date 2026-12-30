@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Patched for GameObject, the only type the game and known mods ask for. Without the guard, prefabs whose bundle is not open
+yet are missing after loading a save made in a mission.
+-->
+<ModTekPatchGuardInjector>
+  <GuardMember InAssembly="Assembly-CSharp" ToType="BattleTech.Assetbundles.AssetBundleManager" Name="GetAssetFromBundle" Comment="MissionControl" />
+</ModTekPatchGuardInjector>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Patched for MechDef. Without the guard, vehicle salvage throws and comes up empty.
+-->
+<ModTekPatchGuardInjector>
+  <GuardMember InAssembly="Assembly-CSharp" ToType="HBS.Data.DictionaryStore`1" Comment="CustomUnits" />
+</ModTekPatchGuardInjector>
