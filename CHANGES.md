@@ -22,7 +22,6 @@ Remarks:
 For users:
 - perf: Faster startup with large mod packs. Merges, definitions and mod assemblies are prepared in parallel, and a start without
   changes no longer rewrites the database.
-- fix: A failed save of the mod database, for example on a full disk, no longer replaces it with an incomplete one.
 
 For modders:
 - feat: Merged upstream ModTek 5: [Shimmers](doc/SHIMMERS.md) and `ModTekPatchGuardInjector`.
