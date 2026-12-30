@@ -16,7 +16,6 @@ using ModTek.Features.Manifest.Merges;
 using ModTek.Features.Manifest.Mods;
 using ModTek.Misc;
 using ModTek.UI;
-using ModTek.Util;
 using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace ModTek.Features.Manifest;
@@ -243,11 +242,9 @@ internal static class ModsManifest
             return true;
         }
 
-        // UCU only: a .yaml or .yml def matches a .json entry of the same id (ModTek.Util.UcuYaml).
-        static string DefExtension(string ext) => UcuYaml.IsYamlPath(ext) ? FileUtils.JSON_TYPE : ext;
-        var ext = DefExtension(entry.Path.GetExtension() ?? "");
+        var ext = entry.Path.GetExtension() ?? "";
         var entriesById = BetterBTRL.Instance.EntriesByID(entry.Id)
-            .Where(x => ext.Equals(DefExtension(x.GetRawPath().GetExtension() ?? "")))
+            .Where(x => ext.Equals(x.GetRawPath().GetExtension() ?? ""))
             .ToList();
 
         if (entriesById.Count == 0)
@@ -266,7 +263,7 @@ internal static class ModsManifest
 
     private static bool AddModEntryAsMerge(ModEntry entry)
     {
-        if (entry.ShouldMergeJSON && (entry.IsJson || UcuYaml.IsYamlPath(entry.Path)))
+        if (entry.ShouldMergeJSON && entry.IsJson)
         {
             LogModEntryAction("Merge", entry);
             UnsupportedFeatureAddToDb(entry);
