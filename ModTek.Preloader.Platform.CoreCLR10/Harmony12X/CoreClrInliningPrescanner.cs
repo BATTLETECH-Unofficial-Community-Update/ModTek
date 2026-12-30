@@ -7,6 +7,7 @@ using System.Reflection;
 using HarmonyLib;
 using ModTek.Common;
 using ModTek.Common.Globals;
+using ModTek.Common.Utils;
 using ModTek.Preloader.Loader;
 using Mono.Cecil;
 using MonoMod.Core.Platforms;
@@ -19,6 +20,9 @@ namespace ModTek.Preloader.Harmony12X;
 internal static class CoreClrInliningPrescanner
 {
     private const BindingFlags DeclaredAll = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+    // AssemblyLoad fires on whichever thread loads an assembly. Held only to read or change the collections, never while
+    // resolving types: that can load assemblies, and another loading thread could be waiting for this lock.
+    private static readonly object SpecsLock = new();
     private static readonly Dictionary<string, List<PatchTargetSpec>> SpecsByAssembly = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<PatchTargetSpec> UnscopedSpecs = new();
     private static readonly HashSet<string> AppliedAssemblies = new(StringComparer.OrdinalIgnoreCase);
@@ -72,7 +76,7 @@ internal static class CoreClrInliningPrescanner
                 AssemblyResolver = resolver
             };
 
-            foreach (var dllPath in EnumerateModAssemblies())
+            foreach (var dllPath in FileUtils.FindModFilesSkippingDataTrees(Paths.ModsDirectory, "*.dll"))
             {
                 currentModDirectory = Path.GetDirectoryName(dllPath);
                 scannedAssemblies++;
@@ -95,29 +99,16 @@ internal static class CoreClrInliningPrescanner
         }
     }
 
-    private static IEnumerable<string> EnumerateModAssemblies()
-    {
-        if (!Directory.Exists(Paths.ModsDirectory))
-        {
-            yield break;
-        }
-
-        var skipDotModTek = Paths.DotModTekDirectory + Path.DirectorySeparatorChar;
-        foreach (var file in Directory.GetFiles(Paths.ModsDirectory, "*.dll", SearchOption.AllDirectories))
-        {
-            if (file.StartsWith(skipDotModTek, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-            yield return file;
-        }
-    }
-
     private static int ScanAssembly(string assemblyPath, ReaderParameters readerParams)
     {
         var collected = 0;
         try
         {
+            if (!PeUtils.HasManagedMetadata(assemblyPath))
+            {
+                return 0;
+            }
+
             using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, readerParams);
             foreach (var module in assembly.Modules)
             {
@@ -206,33 +197,43 @@ internal static class CoreClrInliningPrescanner
         }
 
         var asmName = assembly.GetName().Name;
-        if (string.IsNullOrEmpty(asmName) || !AppliedAssemblies.Add(asmName))
+        if (string.IsNullOrEmpty(asmName))
         {
             return;
         }
 
+        List<PatchTargetSpec> scoped;
+        PatchTargetSpec[] unscoped;
+        lock (SpecsLock)
+        {
+            if (!AppliedAssemblies.Add(asmName))
+            {
+                return;
+            }
+            SpecsByAssembly.Remove(asmName, out scoped);
+            unscoped = UnscopedSpecs.ToArray();
+        }
+
         var marked = 0;
-        if (SpecsByAssembly.TryGetValue(asmName, out var scoped))
+        if (scoped != null)
         {
             foreach (var spec in scoped)
             {
                 marked += MarkTargetsForSpec(spec, assembly);
             }
-            SpecsByAssembly.Remove(asmName);
         }
 
-        if (UnscopedSpecs.Count > 0)
+        foreach (var spec in unscoped)
         {
-            for (var i = UnscopedSpecs.Count - 1; i >= 0; i--)
+            var targetType = assembly.GetType(spec.DeclaringTypeName, throwOnError: false);
+            if (targetType == null)
             {
-                var spec = UnscopedSpecs[i];
-                var targetType = assembly.GetType(spec.DeclaringTypeName, throwOnError: false);
-                if (targetType == null)
-                {
-                    continue;
-                }
-                marked += MarkTargetsForResolvedType(targetType, spec);
-                UnscopedSpecs.RemoveAt(i);
+                continue;
+            }
+            marked += MarkTargetsForResolvedType(targetType, spec);
+            lock (SpecsLock)
+            {
+                UnscopedSpecs.Remove(spec);
             }
         }
 
@@ -439,7 +440,7 @@ internal static class CoreClrInliningPrescanner
                 || target.IsAbstract
                 || target.IsGenericMethodDefinition
                 || target.DeclaringType?.IsGenericTypeDefinition == true
-                || !CoreClrInliningState.PreMarkedMethods.Add(target))
+                || !CoreClrInliningState.PreMarkedMethods.TryAdd(target, 0))
             {
                 continue;
             }

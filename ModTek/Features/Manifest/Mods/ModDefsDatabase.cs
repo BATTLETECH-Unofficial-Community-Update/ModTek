@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ModTek.Common;
+using ModTek.Common.Utils;
 using ModTek.Features.SettingsOverrides;
 using ModTek.Misc;
 using ModTek.UI;
@@ -101,6 +103,28 @@ internal static class ModDefsDatabase
             .ToList();
     }
 
+    private static void PrewarmAssemblyShims()
+    {
+        if (PreloaderBridge.PrewarmAssemblyShims == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var enabledModDlls = ModsInLoadOrder()
+                .Where(modDef => !string.IsNullOrEmpty(modDef.DLL) && !ModTek.Config.BlockedMods.Contains(modDef.Name))
+                .Select(modDef => Path.Combine(modDef.Directory, modDef.DLL))
+                .ToList();
+            PreloaderBridge.PrewarmAssemblyShims(enabledModDlls);
+        }
+        catch (Exception e)
+        {
+            // only an optimization: each assembly is still shimmed when it is loaded
+            Log.Main.Warning?.Log("Couldn't pre-shim mod assemblies", e);
+        }
+    }
+
     internal static IEnumerator<ProgressReport> InitModsLoop()
     {
         var sliderText = "Initializing Mods";
@@ -109,7 +133,7 @@ internal static class ModDefsDatabase
         string[] modJsons;
         if (ModTek.Config.SearchModsInSubDirectories)
         {
-            modJsons = Directory.GetFiles(FilePaths.ModsDirectory, FilePaths.MOD_JSON_NAME, SearchOption.AllDirectories);
+            modJsons = FileUtils.FindModFilesSkippingDataTrees(FilePaths.ModsDirectory, FilePaths.MOD_JSON_NAME).ToArray();
         }
         else
         {
@@ -134,6 +158,8 @@ internal static class ModDefsDatabase
             FilePaths.ModsDirectory,
             FilePaths.SettingsOverridesDirectory
         );
+
+        PrewarmAssemblyShims();
 
         // try loading each mod
         var countCurrent = 0;
@@ -166,7 +192,7 @@ internal static class ModDefsDatabase
                 continue;
             }
 
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{modDef.Name}\n{modDef.Version}", true);
+            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{modDef.Name}\n{modDef.Version}");
 
             // expand the manifest (parses all JSON as well)
             if (!CheckManifest(modDef))

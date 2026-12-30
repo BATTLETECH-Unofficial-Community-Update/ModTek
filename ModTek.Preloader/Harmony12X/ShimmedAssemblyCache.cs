@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
 using ModTek.Common;
 using ModTek.Common.AssemblyResolution;
 using ModTek.Common.Globals;
@@ -41,20 +44,27 @@ internal class ShimmedAssemblyCache
         return resolver;
     }
 
-    private readonly SortedDictionary<string, CacheEntry> data = new();
+    private readonly SortedDictionary<string, CacheEntry> _data = new(StringComparer.Ordinal);
+    private readonly object _lock = new();
     private readonly ShimService _shimService;
     private readonly AssemblyResolver _resolver;
-    private readonly string manifestHeader;
+    private readonly string _manifestHeader;
 
     internal ShimmedAssemblyCache(ShimService shimService, AssemblyResolver resolver)
     {
         _shimService = shimService;
         _resolver = resolver;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
-        // metadata rewrites (AnyCPU retargeting / <Module>-nested types / DefineDynamicAssembly), known mod bug fixes, and embedded
-        // shimmed-location attribute
-        manifestHeader = "shim-v10 " + InjectionManifest.GetActualManifestContent();
+        // metadata rewrites (AnyCPU retargeting / <Module>-nested types / DefineDynamicAssembly), known mod bug fixes, embedded
+        // shimmed-location attribute, and keys relative to the game folder without URI escaping (v11)
+        _manifestHeader = "shim-v11 " + InjectionManifest.GetActualManifestContent();
         Load();
+        PreloaderBridge.PrewarmAssemblyShims = PrewarmModAssemblies;
+    }
+
+    private static string GetCanonicalOriginalKey(string originalAbsolutePath)
+    {
+        return FileUtils.GetRealRelativePath(originalAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
     }
 
     private void Load()
@@ -64,12 +74,12 @@ internal class ShimmedAssemblyCache
             if (File.Exists(Paths.ShimmedCacheManifestFile))
             {
                 var headerProcessed = false;
-                var pruned = false;
+                var dirty = false;
                 foreach (var line in File.ReadAllLines(Paths.ShimmedCacheManifestFile))
                 {
                     if (!headerProcessed)
                     {
-                        if (manifestHeader != line)
+                        if (_manifestHeader != line)
                         {
                             throw new CacheInvalidatedException();
                         }
@@ -79,13 +89,13 @@ internal class ShimmedAssemblyCache
                     }
 
                     var entry = new CacheEntry(line);
-                    if (!IsCacheEntryValid(entry))
+                    if (!IsValid(entry))
                     {
-                        pruned = true;
+                        dirty = true;
                         continue;
                     }
 
-                    data[entry.OriginalPath] = entry;
+                    _data[entry.OriginalPath] = entry;
                 }
 
                 if (!headerProcessed)
@@ -94,7 +104,7 @@ internal class ShimmedAssemblyCache
                 }
 
                 PruneStaleShimmedAssemblies();
-                if (pruned)
+                if (dirty)
                 {
                     Save();
                 }
@@ -115,35 +125,12 @@ internal class ShimmedAssemblyCache
         FileUtils.SetupCleanDirectory(Paths.AssembliesShimmedDirectory);
     }
 
-    private static bool IsCacheEntryValid(CacheEntry entry)
+    private static bool IsValid(CacheEntry entry)
     {
-        var originalAbs = ResolveOriginalPath(entry.OriginalPath);
-        if (originalAbs == null || !File.Exists(originalAbs))
-        {
-            return false;
-        }
-
-        if (CacheEntry.GetTimeFromFile(originalAbs) != entry.Time)
-        {
-            return false;
-        }
-
-        return !string.IsNullOrEmpty(entry.AbsolutePath) && File.Exists(entry.AbsolutePath);
-    }
-
-    private static string ResolveOriginalPath(string storedOriginalPath)
-    {
-        if (string.IsNullOrEmpty(storedOriginalPath))
-        {
-            return null;
-        }
-
-        if (Path.IsPathRooted(storedOriginalPath))
-        {
-            return storedOriginalPath;
-        }
-
-        return new Uri(new Uri(Paths.BaseDirectory), storedOriginalPath).LocalPath;
+        var originalPath = Path.Combine(Paths.BaseDirectory, entry.OriginalPath);
+        return File.Exists(originalPath)
+            && CacheEntry.GetTimeFromFile(originalPath) == entry.Time
+            && File.Exists(entry.AbsolutePath);
     }
 
     private void PruneStaleShimmedAssemblies()
@@ -158,7 +145,7 @@ internal class ShimmedAssemblyCache
         {
             Path.GetFullPath(Path.Combine(Paths.AssembliesShimmedDirectory, "UnityEngine.CoreModule.dll"))
         };
-        foreach (var entry in data.Values)
+        foreach (var entry in _data.Values)
         {
             if (!string.IsNullOrEmpty(entry.AbsolutePath))
             {
@@ -198,7 +185,139 @@ internal class ShimmedAssemblyCache
 
     private void Save()
     {
-        File.WriteAllLines(Paths.ShimmedCacheManifestFile, data.Values.Select(x => x.ToString()).Prepend(manifestHeader));
+        File.WriteAllLines(Paths.ShimmedCacheManifestFile, _data.Values.Select(x => x.ToString()).Prepend(_manifestHeader));
+    }
+
+    // Pre-shims uncached enabled mod DLLs in parallel before InitModsLoop loads them one by one, writing _Manifest.csv
+    // once instead of per assembly.
+    internal void PrewarmModAssemblies(IReadOnlyList<string> enabledModDllPaths)
+    {
+        if (enabledModDllPaths == null || enabledModDllPaths.Count == 0)
+        {
+            return;
+        }
+
+        // Index sibling directories in deterministic ModLoadOrder first so duplicate warnings and resolution match sequential load.
+        var candidates = new List<(string FullPath, string Key, string Time)>();
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // AssembliesShimmed/<AssemblyName>.dll holds one file per simple assembly name: never overwrite the one of a cached
+        // assembly, and keep the first in load order.
+        var usedAssemblyNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        lock (_lock)
+        {
+            foreach (var entry in _data.Values)
+            {
+                usedAssemblyNames.Add(Path.GetFileNameWithoutExtension(entry.AbsolutePath));
+            }
+        }
+
+        void ConsiderDll(string rawPath)
+        {
+            if (string.IsNullOrEmpty(rawPath) || !File.Exists(rawPath))
+            {
+                return;
+            }
+            var fullPath = Path.GetFullPath(rawPath);
+            if (!seenPaths.Add(fullPath)
+                || AssemblyFileSets.Contains(fullPath, AssemblyFileSets.Shimmed)
+                || AssemblyFileSets.Contains(fullPath, AssemblyFileSets.Lib)
+                || AssemblyFileSets.Contains(fullPath, AssemblyFileSets.Managed)
+                || AssemblyFileSets.Contains(fullPath, AssemblyFileSets.Injected))
+            {
+                return;
+            }
+
+            var key = GetCanonicalOriginalKey(fullPath);
+            var time = CacheEntry.GetTimeFromFile(fullPath);
+            lock (_lock)
+            {
+                if (_data.TryGetValue(key, out var existing) && time.Equals(existing.Time) && File.Exists(existing.AbsolutePath))
+                {
+                    return;
+                }
+            }
+
+            string asmName;
+            try
+            {
+                asmName = AssemblyName.GetAssemblyName(fullPath).Name;
+            }
+            catch (Exception)
+            {
+                // the sequential load path reports it
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(asmName) && usedAssemblyNames.Add(asmName))
+            {
+                candidates.Add((fullPath, key, time));
+            }
+        }
+
+        foreach (var modDll in enabledModDllPaths)
+        {
+            if (string.IsNullOrEmpty(modDll) || !File.Exists(modDll))
+            {
+                continue;
+            }
+            ConsiderDll(Path.GetFullPath(modDll));
+        }
+
+        if (candidates.Count <= 1)
+        {
+            return;
+        }
+
+        foreach (var modDll in enabledModDllPaths)
+        {
+            if (!string.IsNullOrEmpty(modDll) && File.Exists(modDll))
+            {
+                _resolver.BasedirLookup.AddSiblings(Path.GetFullPath(modDll));
+            }
+        }
+
+        var results = new ConcurrentBag<(string Key, CacheEntry Entry, List<string> Logs)>();
+        Parallel.ForEach(
+            candidates,
+            item =>
+            {
+                try
+                {
+                    var logs = new List<string>();
+                    var begin = DateTime.UtcNow;
+                    var shimmedPath = ShimAndSave(item.FullPath, logs);
+                    var absolutePath = shimmedPath ?? item.FullPath;
+                    if (shimmedPath != null)
+                    {
+                        var elapsed = (DateTime.UtcNow - begin).TotalSeconds;
+                        logs.Add($"Pre-shimmed `{FileUtils.GetRelativePath(item.FullPath)}` -> `{FileUtils.GetRelativePath(shimmedPath)}` in {elapsed:#0.000}s.");
+                    }
+                    results.Add((item.Key, new CacheEntry(item.Time, item.Key, absolutePath), logs));
+                }
+                catch (Exception)
+                {
+                    // Leave uncached so the normal sequential load path logs and handles any malformed assembly in order.
+                }
+            }
+        );
+
+        if (results.IsEmpty)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            foreach (var item in results.OrderBy(r => r.Key, StringComparer.Ordinal))
+            {
+                _data[item.Key] = item.Entry;
+                foreach (var line in item.Logs)
+                {
+                    Logger.Main.Log(line);
+                }
+            }
+            Save();
+        }
     }
 
     internal void InjectShimIfNecessary(ref byte[] rawAssembly)
@@ -235,22 +354,28 @@ internal class ShimmedAssemblyCache
     internal string InjectShimIfNecessary(string originalAbsolutePath)
     {
         var time = CacheEntry.GetTimeFromFile(originalAbsolutePath);
-        var originalPath = FileUtils.GetRelativePath(originalAbsolutePath);
+        var originalKey = GetCanonicalOriginalKey(originalAbsolutePath);
 
-        if (data.TryGetValue(originalPath, out var entry))
+        lock (_lock)
         {
-            if (time.Equals(entry.Time) && File.Exists(entry.AbsolutePath))
+            if (_data.TryGetValue(originalKey, out var entry))
             {
-                LogLoading(originalAbsolutePath, entry.AbsolutePath);
-                return entry.AbsolutePath;
+                if (time.Equals(entry.Time) && File.Exists(entry.AbsolutePath))
+                {
+                    LogLoading(originalAbsolutePath, entry.AbsolutePath);
+                    return entry.AbsolutePath;
+                }
             }
         }
 
         var begin = DateTime.Now;
         var shimmedPath = ShimAndSave(originalAbsolutePath);
         var absolutePath = shimmedPath ?? originalAbsolutePath;
-        data[originalPath] = new CacheEntry(time, originalPath, absolutePath);
-        Save();
+        lock (_lock)
+        {
+            _data[originalKey] = new CacheEntry(time, originalKey, absolutePath);
+            Save();
+        }
         LogLoading(originalAbsolutePath, absolutePath, begin);
         return absolutePath;
     }
@@ -271,7 +396,7 @@ internal class ShimmedAssemblyCache
         Logger.Main.Log(text);
     }
 
-    private string ShimAndSave(string originalPath)
+    private string ShimAndSave(string originalPath, List<string> deferredLogs = null)
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
         using var resolver = CreateResolver();
@@ -286,7 +411,15 @@ internal class ShimmedAssemblyCache
 
         var path = Path.Combine(Paths.AssembliesShimmedDirectory, $"{assemblyDefinition.Name.Name}.dll");
         EmbedLocationMetadata(assemblyDefinition, originalPath, path);
-        Logger.Main.Log($"Saving shimmed assembly to `{FileUtils.GetRelativePath(path)}`.");
+        var msg = $"Saving shimmed assembly to `{FileUtils.GetRelativePath(path)}`.";
+        if (deferredLogs != null)
+        {
+            deferredLogs.Add(msg);
+        }
+        else
+        {
+            Logger.Main.Log(msg);
+        }
         assemblyDefinition.Write(path);
         return path;
     }
@@ -294,8 +427,8 @@ internal class ShimmedAssemblyCache
     private static void EmbedLocationMetadata(AssemblyDefinition assemblyDefinition, string originalAbsolutePath, string shimmedAbsolutePath)
     {
         var module = assemblyDefinition.MainModule;
-        var originalRelative = FileUtils.GetRealRelativePath(originalAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
-        var shimmedRelative = FileUtils.GetRealRelativePath(shimmedAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
+        var originalRelative = GetCanonicalOriginalKey(originalAbsolutePath);
+        var shimmedRelative = GetCanonicalOriginalKey(shimmedAbsolutePath);
 
         var attrTypeName = typeof(ModTekInternalShimmedLocationAttribute).FullName;
         for (var i = assemblyDefinition.CustomAttributes.Count - 1; i >= 0; i--)

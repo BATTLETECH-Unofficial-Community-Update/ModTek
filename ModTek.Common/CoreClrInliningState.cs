@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Reflection;
 
 namespace ModTek.Common;
@@ -7,5 +7,5 @@ namespace ModTek.Common;
 // read (and cleared) by ModTek's post-load caller rebuild pass to skip already-protected callees.
 internal static class CoreClrInliningState
 {
-    internal static readonly HashSet<MethodBase> PreMarkedMethods = new();
+    internal static readonly ConcurrentDictionary<MethodBase, byte> PreMarkedMethods = new();
 }
